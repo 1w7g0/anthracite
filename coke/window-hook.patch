@@ -1,0 +1,21 @@
+diff --git a/src/window.rs b/src/window.rs
+index 92873a7..7843630 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -949,6 +949,16 @@ pub unsafe fn install_wndproc_hook(hwnd: Hwnd) {
+             return;
+         }
+         let previous_property = GetPropA(hwnd, ORIGINAL_PROC_PROPERTY);
++        // Anthracite: we are already in this window's chain and someone (graphics driver, overlay) has
++        // hooked on top of us. Their procedure calls ours, so hooking again and calling theirs
++        // would recurse until the stack overflows. Only re-hook if the engine put its own back.
++        if !previous_property.is_null() && previous_property as isize != current {
++            static CHAINED: AtomicU32 = AtomicU32::new(0);
++            if CHAINED.swap(1, Ordering::Relaxed) == 0 {
++                log(&format!("wndproc: 0x{current:x} hooked on top of us; staying in the chain"));
++            }
++            return;
++        }
+         if SetPropA(hwnd, ORIGINAL_PROC_PROPERTY, current as Handle) == 0 {
+             log(&format!(
+                 "wndproc: cannot store previous procedure: {}",

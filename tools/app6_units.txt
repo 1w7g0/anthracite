@@ -1,0 +1,58 @@
+# More exact symbols, by what a unit is instead of the game's icon type. Read by tools/app6.py. The first line that fits counts; none fits: app6_icons.txt.
+# what | only for these icon types (- = all) | words, any of them, separated by ; | code | size of the inner sign | why
+#   vehicle: the vehicle's name begins with it. team: the unit's own type contains it. hq: the type of the formation it leads contains it.
+#   vehicle+ : also for enemies, when the game itself shows the player their exact type. Only what can be seen from outside; never a command vehicle.
+# --- headquarters on foot: the arm they belong to. Staff and size mark are added in the game
+hq       | hq | antitank;atgm;antiarmor                   | 10 120400 | 1 | Antitank
+hq       | hq | tank;armor;armour;panzer                  | 10 120500 | 1.15 | Tank unit's headquarters
+hq       | hq | mortar                                    | 10 130800 | 1.55 | Mortar
+hq       | hq | scout;recon;cavalry;recce                 | 10 121300 | 1 | Reconnaissance
+hq       | hq | engineer;sapper;pioneer                   | 10 140700 | 1 | Engineer
+hq       | hq | air defen;antiair;sam ;flak               | 10 130100 | 1 | Air defence
+hq       | hq | artillery;battery;howitzer                | 10 130300 | 1.2 | Artillery
+hq       | hq | weapon                                    | 10 121100 56 | 1 | Weapons platoon
+hq       | hq | mech;armored rifle;motor;bmp;btr          | 10 121102 | 1 | Mechanized infantry
+hq       | hq | rifle;infantry;para;airborne;fusilier     | 10 121100 | 1 | Infantry
+# --- teams
+team     | -  | fdc;fire direction                        | 10 130800 25 | 1 | Mortar fire direction centre
+team     | infantry fo | forward air;air control;jtac;fac  | 10 120200 | 1.2 | Air control
+team     | infantry fo | forward observer;fist;fire support;foo | 10 130400 | 1.45 | Observer
+team     | -  | tow launcher;atgm;at-3;at-4;at-5;at-7;dragon;milan;antitank missile | 15 111200 | 1 | Antitank missile launcher
+team     | -  | spg-9;recoilless;m40 ;m67;wombat;carl gustav | 15 110800 | 1 | Recoilless gun
+team     | -  | stinger;redeye;sa-7;sa-14;strela;igla;blowpipe;air defen;manpads | 10 130102 | 1 | Air defence missile
+team     | mg infantry | heavy machinegun;hmg;m2hb;.50cal;dshk;nsv | 15 110203 | 1 | Heavy machine gun: two bars more
+team     | mg infantry | medium machinegun;mmg;machinegun;m60;pkm;gpmg | 15 110202 | 1 | Medium machine gun
+team     | infantry | sniper;marksman                       | 10 121500 | 1.2 | Sniper
+team     | infantry | scout;recon;recce;cavalry             | 10 121300 | 1 | Reconnaissance on foot
+team     | infantry | engineer;sapper;pioneer;breach        | 10 140700 | 1 | Engineer
+team     | infantry | antitank;antiarmor                    | 10 120400 | 1 | Antitank
+team     | infantry | airborne;para                         | 10 121100 00 01 | 1 | Airborne infantry
+team     | infantry | air assault                           | 10 121100 00 02 | 1 | Air assault infantry
+# --- vehicles: command
+vehicle  | -  | m577;mt-lbu;mtlbu;sultan;fv105;m1068       | 10 120500 10 77 | 1 | Command post vehicle, tracked
+vehicle  | -  | btr-60pu;btr-60pbk;btr-60pak;btr-70k;btr-80ak;btr-80 1v | 10 121102 10 51 | 1 | Command carrier, wheeled
+vehicle  | -  | brdm-2u;command brdm                       | 10 120501 10 51 | 1 | Command scout car
+vehicle  | -  | bmp-1k;bmp-1pk;bmp-2k;bmp-3k;bmd-1k;bmd-1pk;command bmp | 10 121105 10 | 1 | Command fighting vehicle
+# --- vehicles: antitank
+vehicle+ | -  | m901;m150;m113a1 tow;fv438;fv102;striker;swingfire;jaguar;raketenjagd | 10 120401 00 77 | 1 | Antitank missile vehicle, tracked
+vehicle+ | -  | brdm-2 (at;brdm-2m (at;brdm at;m1046;m1134;lav-at | 10 120401 00 51 | 1 | Antitank missile vehicle, wheeled
+vehicle+ | -  | m151a2 tow;m151a2 (tow;m151 tow;m825        | 10 120402 | 1 | Antitank, motorized
+# --- vehicles: air defence
+vehicle+ | -  | zsu;shilka;m163;gepard;flakpanzer           | 10 130101 00 77 | 1 | Air defence gun, tracked
+vehicle+ | -  | m48 chaparral;chaparral;sa-13;strela-10;9k35 | 10 130102 00 77 | 1 | Air defence missile, tracked
+vehicle+ | -  | sa-9;strela-1;brdm-2 sa                    | 10 130102 00 51 | 1 | Air defence missile, wheeled
+# --- vehicles: mortar and artillery
+vehicle+ | -  | m106;m125;m1064;fv432 mortar;panzerm;2s9;nona;2s12 | 10 130800 00 77 | 1.2 | Mortar carrier, tracked
+vehicle  | -  | m7 bfist;fist;m981;prp;m7a3 bfist          | 10 130303 | 1 | Artillery reconnaissance and fire support
+vehicle+ | -  | 2s;m109;m110;m107;abbot;as90;pzh           | 10 130301 | 1.15 | Self-propelled artillery
+vehicle+ | -  | bm-21;bm21                                 | 10 130300 41 51 | 1 | Rocket artillery
+# --- vehicles: reconnaissance
+vehicle+ | -  | brdm;fox;fv721;luchs;spähpanzer;fennek;coyote | 10 120501 00 51 | 1 | Armoured reconnaissance, wheeled
+vehicle+ | -  | m3 bradley;m3a;cfv;brm;scimitar;scorpion;fv101;fv107;lynx;m114 | 10 120501 00 77 | 1 | Armoured reconnaissance, tracked
+vehicle+ | -  | m551;pt-76                                 | 10 120500 00 19 | 1 | Light tank
+# --- vehicles: carriers and the rest
+vehicle+ | -  | bmp;m2 bradley;m2a;marder;warrior;bmd      | 10 121105 | 1 | Infantry fighting vehicle
+vehicle+ | armor light+armor vehicle | btr-6;btr-7;btr-8;fuchs;tpz;saracen;m1126;lav | 10 121102 00 51 | 1 | Armoured carrier, wheeled
+vehicle+ | -  | m113;mt-lb;fv432;fv103;spartan;ypr;btr-d;aav | 10 121102 00 77 | 1 | Armoured carrier, tracked
+vehicle+ | -  | m35;ural;zil;gaz-66;gaz 66;bedford;man ;unimog | 10 163600 | 1.8 | Truck
+vehicle+ | -  | m151;uaz;land rover;iltis;jeep             | 10 000000 00 51 | 1 | Light vehicle, wheeled

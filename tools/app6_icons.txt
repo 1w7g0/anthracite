@@ -1,0 +1,56 @@
+# The game's icon types and the APP-6E symbol for each. Read by tools/app6.py; the reasons are for people. More exact symbols per unit: app6_units.txt
+# type | code: symbol set, main icon, upper and lower modifier in milsymbol's numbers | how: size of the inner sign, or "own" and parts drawn by app6.py | why
+# Codes were looked up in the code table of the app6-symbols skill (from mil-sym-ts), not in the standard itself. Shapes: milsymbol 3.0.6.
+# "?" before the code: the unknown frame, on either side: the game has not identified it.
+# "own": lines and areas milsymbol has no single picture for, or signs without a frame, which would not show the side's colour.
+infantry             | 10 121100       | 1    | Infantry
+smg infantry         | 10 121100       | 1    | Infantry. Not told apart; the type is left over from other games of the series
+mg                   | 15 110200       | 1    | Machine gun
+light_machinegun     | 15 110201       | 1    | Light machine gun: one bar more
+gl                   | 15 110300       | 1    | Grenade launcher
+mortar               | 10 130800       | 1.55 | Mortar
+at                   | 10 120400       | 1    | Antitank: rocket launcher and light missile teams
+atgun                | 15 110600       | 1    | Antitank gun
+infantry_gun         | 10 130300       | 1.2  | Field artillery
+flak                 | 10 130100       | 1    | Air defence
+flamethrower         | 15 110400       | 1    | Flame thrower
+engineer             | 10 140700       | 1    | Engineer
+recon                | 10 121300       | 1    | Reconnaissance
+sniper               | 10 121500       | 1.2  | Sniper
+fo                   | 10 130400       | 1.45 | Field artillery observer
+hq                   | 10 000000 98    | 1    | Headquarters or headquarters staff element
+ammo_bearer          | 10 160400       | 1.5  | Ammunition
+heavy tank           | 10 120500 00 15 | 1    | Armour, heavy
+tank                 | 10 120500       | 1.15 | Armour
+light tank           | 10 120500 00 19 | 1    | Armour, light
+tankette             | 10 120500 00 19 | 1    | As light tank. The game has no picture for it
+tank destroyer       | 10 120401       | 1    | Antitank, armoured
+sp gun               | 10 130301       | 1.15 | Self-propelled artillery
+ifv                  | 10 121105       | 1    | Infantry fighting vehicle
+armor                | 10 121102       | 1    | Mechanized infantry: M113, BTR and other carriers
+light armor          | 10 120500 00 51 | 1    | Armour, wheeled
+armored_car          | 10 120501       | 1    | Armoured reconnaissance. The game has no picture for it
+spaa                 | 10 130100 00 77 | 1    | Air defence, tracked
+vehicle              | 10 000000 00 51 | 1    | Unspecified, wheeled: jeeps
+ltv                  | 10 000000 00 77 | 1    | Unspecified, tracked
+truck                | 10 163600       | 1.8  | Transportation
+light_truck_antitank | 10 120400 00 51 | 1    | Antitank, wheeled
+civ                  | 11 110000       | 1    | Civilian
+mine                 | 25 270701 13    | own rings   | Minefield, unspecified mines
+mines                | 25 270701 13    | own rings   | Minefield, unspecified mines
+at mines             | 25 270701 16    | own dots    | Minefield, antitank mines
+ied                  | 15 210400       | 1    | Improvised explosive device
+vbied                | 15 210400       | 1    | The same in a vehicle: no code of its own was found
+defensive            | 25 290900       | own wall    | Fortified line: trenches and foxholes
+obstacle             | 25 290301       | own wire    | Wire obstacle, unspecified: wire and tank traps
+bunker               | 25 281200       | own fort    | Fort
+shelter_bunker       | 25 281000       | own shelter | Shelter above ground
+ammo                 | 10 160400       | 1.5  | Ammunition. Not in the game's table of types, the picture exists
+contact              | ? 10 000000     | own text:?  | Something is there. The unknown frame says exactly that; "suspect" would say more
+fow_infantry         | ? 10 121100     | 1    | Some kind of dismounted troops
+fow_heavy_weapon     | ? 15 110000     | 1    | Weapon, unspecified. Not in the game's table of types, the picture exists
+fow_gun              | ? 15 110700     | 1    | Some gun: the game uses this for antitank, air defence and infantry guns alike, so no sign of either
+fow_truck            | ? 10 000000 00 51 | 1  | Some wheeled vehicle: trucks, jeeps and civilian cars alike
+fow_light_tank       | ? 10 120500 00 19 | 1  | Some light armour: carriers, fighting vehicles and light tanks alike
+fow_heavy_tank       | ? 10 120500     | 1    | Some heavy armour: tanks, tank destroyers and self-propelled guns alike
+fow_bunker           | ? 25 281200     | own fort    | Some bunker
