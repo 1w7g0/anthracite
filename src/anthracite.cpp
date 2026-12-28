@@ -1716,13 +1716,13 @@ static void install_list()
         fprintf(g_frames, "# unit list %s\n", ok ? "on" : "NOT INSTALLED");
 }
 
-// [ui] camera=150: ms the picture takes to catch up with the camera, 0 = as the game does it
+// [ui] camera=80: ms a jump of the camera glides, 0 = as the game does it. turn=100: percent of turning by mouse, 0 = as the game does it
 static void install_camera()
 {
     int t = GetPrivateProfileIntA("ui", "camera", 0, g_ini);
-    bool ok = camera::install(t);
+    bool ok = camera::install(t, GetPrivateProfileIntA("ui", "turn", 100, g_ini));
     if (g_frames)
-        fprintf(g_frames, "# smooth camera %d %s\n", t, ok ? "ok" : "NOT INSTALLED");
+        fprintf(g_frames, "# quick camera %d %s\n", t, ok ? "ok" : "NOT INSTALLED");
 }
 
 // [fixes] thread=1: the render thread. Coke's add-ons draw or read during the swap, so with one of those

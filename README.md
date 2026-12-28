@@ -4,7 +4,7 @@
 
 **Experimental graphics, speed and interface mod for Combat Mission: Cold War**
 
-Better lighting, faster drawing, unit list, map view, NATO icons, smooth camera, quicker menus.
+Better lighting, faster drawing, unit list, map view, NATO icons, quick camera, quicker menus.
 
 [![C++](https://img.shields.io/badge/C%2B%2B-32--bit-00599c?style=flat-square&logo=cplusplus&logoColor=white)](#install)
 
@@ -27,7 +27,7 @@ Better lighting, faster drawing, unit list, map view, NATO icons, smooth camera,
 | Topographic map view with contour lines and grid | Working |
 | Faster drawing, on its own thread | Working |
 | Faster loading, fewer "Out of memory" crashes | Working |
-| Smooth camera | Working |
+| Quick camera | Working |
 | Unit list for your whole force | Working |
 | Reliable box selection | Working |
 | NATO APP-6E unit icons | Working |

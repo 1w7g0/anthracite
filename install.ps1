@@ -4,7 +4,8 @@
 #   .\install.ps1 -NoFixes    logging only
 #   .\install.ps1 -NoCoke     without Coke (window modes, FPS counter)
 #   .\install.ps1 -NoList     without the unit list; -Side left and -Size 125 place and scale it
-#   .\install.ps1 -Camera 250 a slower, softer camera (ms to catch up); 0 = as the game does it
+#   .\install.ps1 -Camera 250 jumps of the camera glide longer (ms); 0 = as the game does it
+#   .\install.ps1 -Turn 150   turn faster with the mouse (per cent); 0 = as the game does it
 #   .\install.ps1 -Uninstall  remove
 param(
     [string]$Game = 'C:\GOG Games\Combat Mission - Cold War',
@@ -15,7 +16,8 @@ param(
     [ValidateSet('right', 'left')]
     [string]$Side = 'right',
     [int]$Size = 100,
-    [int]$Camera = 80
+    [int]$Camera = 80,
+    [int]$Turn = 100
 )
 $ErrorActionPreference = 'Stop'
 
@@ -147,6 +149,7 @@ $settings = @(
     "side=$Side"
     "size=$Size"
     "camera=$Camera"
+    "turn=$Turn"
     "input=$fixes"
     "menus=$fixes"
     "app6=$($chosen.app6)"
