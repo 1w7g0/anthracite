@@ -56,7 +56,7 @@ namespace look
         {"doors", "Doors and Windows", &doors, 0, 1, 1, 1, "Off|On"},
         {"trees", "Trees", &trees, 0, 1, 1, 1, "Off|On"},
     };
-    static constexpr int SHARE_UNIT = 18;
+    static constexpr int SHARE_UNIT = 18; // 14 to 17: ground.h
     static char ini[MAX_PATH];
 
     static void load(const char* file)
@@ -91,6 +91,7 @@ namespace look
     }
 
 #define LK1(G)                                                                                                                             \
+    G(GLenum, glGetError, void) G(void, glGetTexEnvfv, GLenum, GLenum, float*)                                                             \
     G(void, glGetLightfv, GLenum, GLenum, float*)                                                                                          \
     G(void, glGetTexLevelParameteriv, GLenum, int, GLenum, int*)                                                                           \
     G(void, glClear, GLbitfield)                                                                                                           \
@@ -416,20 +417,26 @@ namespace look
     {
         GLuint p;
         Inputs in;
-    } gp[2];
+    } gp[3];
+
+    enum
+    {
+        LAYERS = 2 // the program for ground.h
+    };
 
     static bool gbad;
 
     static bool gbuild()
     {
-        if (gp[1].p)
+        if (gp[LAYERS].p)
             return true;
         if (gbad || !ready())
             return false;
         gbad = true;
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 3; i++)
         {
-            const char *cut = strchr(strchr(LK_GROUND_V, '\n') + 1, '\n') + 1, *def = i ? "#define GROUND_SHADOW\n" : "";
+            const char *cut = strchr(strchr(LK_GROUND_V, '\n') + 1, '\n') + 1,
+                       *def = i == LAYERS ? "#define GROUND_LAYERS\n" : i ? "#define GROUND_SHADOW\n" : "";
             std::string head(LK_GROUND_V, cut - LK_GROUND_V);
             const char *v[] = {head.c_str(), def, cut}, *f[] = {head.c_str(), def, LK_COMMON, LK_KIND, LK_GROUND_F};
             GLuint p = link(compile(0x8B31, v, 3, "ground"), compile(0x8B30, f, 5, "ground"), "ground");
@@ -510,11 +517,31 @@ namespace look
 
     static float linewidth();
 
+    // light, fog and view for the ground program in use
+    static void dress(const Inputs& in)
+    {
+        feed(in, true);
+        int fog_mode = 0;
+        if (gl.glIsEnabled(GL_FOG))
+        {
+            gl.glGetIntegerv(GL_FOG_MODE, &fog_mode);
+            fog_mode = fog_mode == GL_LINEAR ? 1 : fog_mode == GL_EXP ? 2 : 3;
+        }
+        gmode = fog_mode << 2;
+        for (int i = 0; i < 8; i++)
+            if (gl.glIsEnabled(GL_LIGHT0 + i))
+                gmode |= 16 << i;
+        gl.glUniform1i(48, gmode | static_cast<int>(tracked));
+        gl.glUniform4f(54, view + grid * .25f, linewidth(), survey ? 1.f : 0.f, kinds_made ? 1.f : 0.f);
+        gl.glUniform1i(55, 13);
+        gl.glUniform1i(56, 12);
+        gl.glUniform1i(68, SHARE_UNIT);
+    }
+
     // just before something is drawn. The last state changes have been made by now
     static void bind()
     {
         int unit;
-        float e[4];
         gl.glGetIntegerv(0x84E0, &unit);
         gl.glActiveTexture(0x84C1);
         bool two = gl.glIsEnabled(GL_TEXTURE_2D) != 0, shadow = two && gl.glIsEnabled(GL_TEXTURE_GEN_S);
@@ -532,12 +559,6 @@ namespace look
             phase = phase == FIRST ? BETWEEN : NONE;
             return;
         }
-        int f = 0;
-        if (gl.glIsEnabled(GL_FOG))
-        {
-            gl.glGetFloatv(GL_FOG_MODE, e);
-            f = e[0] == GL_LINEAR ? 1 : e[0] == GL_EXP ? 2 : 3;
-        }
         int r = shadow ? 0 : recipe();
         if (r < 0)
         {
@@ -550,18 +571,9 @@ namespace look
         auto& p = gp[shadow];
         gl.glUseProgram(p.p);
         spare = false;
-        feed(p.in, true);
-        gmode = f << 2;
-        for (int i = 0; i < 8; i++)
-            if (gl.glIsEnabled(GL_LIGHT0 + i))
-                gmode |= 16 << i;
-        gl.glUniform1i(48, gmode | static_cast<int>(tracked));
+        dress(p.in);
         gl.glUniform1i(49, 0);
         gl.glUniform1i(50, 1);
-        gl.glUniform4f(54, view + grid * .25f, linewidth(), survey ? 1.f : 0.f, kinds_made ? 1.f : 0.f);
-        gl.glUniform1i(55, 13);
-        gl.glUniform1i(56, 12);
-        gl.glUniform1i(68, SHARE_UNIT);
         if (!shadow)
         {
             gl.glUniform1i(51, 2);
@@ -743,7 +755,7 @@ namespace look
         memset(many, 0, sizeof many);
         survey = kinds_made = share = 0;
         lost = true;
-        gp[0].p = gp[1].p = 0;
+        gp[0].p = gp[1].p = gp[LAYERS].p = 0;
         gbad = false;
         model = mixed = prog = 0;
         phase = NONE;

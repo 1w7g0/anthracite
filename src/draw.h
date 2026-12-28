@@ -24,7 +24,7 @@ namespace draw
     // the bat:: side (batch.h): flush everything, draw what waits, forget the known state
     static void b_all(), b_waiting(), b_forget();
     static bool b_on();
-    static bool b_cap(unsigned c, unsigned v), b_tex(unsigned id), b_uni(int loc, int v);
+    static bool b_cap(unsigned c, unsigned v), b_tex(unsigned unit, unsigned id), b_uni(int loc, int v);
 
     struct Stats
     {
@@ -120,11 +120,19 @@ namespace draw
     static bool recording; // the game's tile code runs to show us the triangles of learntile
     static Tile* learntile;
     static Point points[17 * 17];
+
     // the waiting tiles, as glMultiDrawElementsBaseVertex takes them
-    static GLsizei* rn;
-    static void** ro;
-    static GLint* rb;
-    static U nrt;
+    struct Run
+    {
+        GLsizei* n;
+        void** at;
+        GLint* base;
+        U count;
+    };
+
+    static Run runs[3]; // 0: as the game set it up, 1 and 2: see ground.h
+    static U nrt, into; // into: the run that the next tile joins
+    static bool refused; // a tile for runs 1 and 2 cannot be drawn from the buffer
     static void(__stdcall* p_MDE)(GLenum, const GLsizei*, GLenum, const void* const*, GLsizei, const GLint*);
     static void(__stdcall* p_Bind)(GLenum, GLuint);
     static void(__stdcall* p_Gen)(GLsizei, GLuint*);
@@ -287,6 +295,20 @@ namespace draw
         return true;
     }
 
+    template <class F>
+    static void plain(F leaf)
+    {
+        cn.plain++;
+        refused = into != 0;
+        if (!refused)
+            leaf();
+    }
+
+    static bool tiles_wait()
+    {
+        return live & TILES && !t_compiling && g_mode == GL_RENDER && mine();
+    }
+
     // edges: called for the game's routine that fits the edges to the neighbours. leaf: runs that routine
     template <class F>
     static void tile(Tile* t, U edges, F leaf)
@@ -295,10 +317,9 @@ namespace draw
         int lod = t->lod;
         U key = lod | edges << 15;
         cn.tiles++;
-        if (lod < 0 || lod > 4 || !(live & TILES) || t_compiling || g_mode != GL_RENDER || !mine() || !pointers())
+        if (lod < 0 || lod > 4 || !tiles_wait() || !pointers())
         {
-            cn.plain++;
-            leaf();
+            plain(leaf);
             return;
         }
         static const int dx[] = {-1, 1, 0, 0}, dy[] = {0, 0, -1, 1};
@@ -333,15 +354,13 @@ namespace draw
         }
         if (!sh.n)
         {
-            cn.plain++;
-            leaf();
+            plain(leaf);
             return;
         }
         Entry* e = findentry(t);
         if (!e)
         {
-            cn.plain++;
-            leaf();
+            plain(leaf);
             return;
         }
         if (e->t != t || e->key != key || e->frame != frame)
@@ -359,10 +378,9 @@ namespace draw
                 {
                     if (pointcap == MOSTPOINTS && frame - lastempty < 100)
                     {
-                        cn.plain++;
                         e->key = ~0u;
                         e->frame = 0;
-                        leaf();
+                        plain(leaf);
                         return;
                     }
                     if (pointcap < MOSTPOINTS)
@@ -394,9 +412,11 @@ namespace draw
         if (nrun || nrt == NTILERUN)
             flush();
         settle();
-        rn[nrt] = sh.n;
-        ro[nrt] = reinterpret_cast<void*>(sh.off * 2);
-        rb[nrt++] = e->base;
+        Run& r = runs[into];
+        r.n[r.count] = sh.n;
+        r.at[r.count] = reinterpret_cast<void*>(sh.off * 2);
+        r.base[r.count++] = e->base;
+        nrt++;
         pend = true;
     }
 
@@ -644,7 +664,8 @@ namespace draw
 
     enum
     {
-        UN = 16
+        UN = 16,
+        RELIEFUNIT = 14 // the game's bump maps
     };
 
     static Known enabled[65536], unitenabled[UN][16], bound[UN], env[UN][64];
@@ -741,8 +762,8 @@ namespace draw
             if (!unit)
                 return false;
         }
-        if (unit == 1 && b_on())
-            return b_tex(id);
+        if (b_on() && (unit == 1 || unit == RELIEFUNIT + 1))
+            return b_tex(unit - 1, id);
         return same(bound[unit - 1], id);
     }
 
@@ -1137,12 +1158,11 @@ namespace draw
             {
                 shape = room<Shape>(NSHAPE);
                 tri = room<unsigned short>(MOSTINDEX);
-                rn = room<GLsizei>(NTILERUN);
-                ro = room<void*>(NTILERUN);
-                rb = room<GLint>(NTILERUN);
+                for (Run& r : runs)
+                    r = {room<GLsizei>(NTILERUN), room<void*>(NTILERUN), room<GLint>(NTILERUN), 0};
                 for (auto& p : spare)
                     p = room<U>(NENTRY);
-                if (!shape || !tri || !rn || !ro || !rb || !spare[4])
+                if (!shape || !tri || !runs[2].base || !spare[4])
                     return false;
                 memset(shape, 0xff, NSHAPE * sizeof(Shape));
             }
@@ -1152,7 +1172,7 @@ namespace draw
             r_tilen = reinterpret_cast<TileCode1>(exe + 0x320580);
             r_measure = exe + 0x31e750;
             r_shade = exe + 0x325810;
-            if (entries && rb && spare[4] && hooks(true))
+            if (entries && runs[2].base && spare[4] && hooks(true))
                 live |= TILES;
         }
         else if (hooked)
@@ -1188,6 +1208,8 @@ namespace draw
         if (entries)
             empty();
         pointcap = tvbo = tibo = sent = nrt = arraybuf = 0;
+        for (Run& r : runs)
+            r.count = 0;
         u_reset();
         s_reset();
         mpend = false;

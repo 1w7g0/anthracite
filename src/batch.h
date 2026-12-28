@@ -20,6 +20,7 @@ namespace bat
         SHIN,
         PF, // polygon offset: factor, units
         PU,
+        RELIEF, // the bump map, texture unit draw::RELIEFUNIT
         COL, // colour, 4 floats
         UNI = COL + 4, // shader inputs
         NU = 12,
@@ -31,11 +32,13 @@ namespace bat
     static bool on;
     static U want[NF], real[NF]; // what the game wants, what OpenGL has
     static U wantknown, realknown, late; // one bit each: known in want, known in real, not passed on yet
+    // for still.h: settings the game made since it was cleared, changes to them, times that states or places were thrown away
+    static U touched, changes = 1, epoch = 1;
     static_assert(NF <= 32, "one bit each");
 
     static struct
     {
-        U items, draws, walls, lists, soft, through, flushes, bakes, resets, holds;
+        U items, draws, walls, lists, soft, through, flushes, bakes, resets, holds, breaks;
     } cn;
 
     // matrix calls not passed on yet
@@ -192,7 +195,7 @@ namespace bat
 
     enum
     {
-        MOSTVERTS = 1 << 20,
+        MOSTVERTS = 1 << 22,
         NSTATE = 2048,
         NITEM = 1 << 15
     };
@@ -249,6 +252,7 @@ namespace bat
     static bool set(int field, const U* value, int count)
     {
         U bits = ((1u << count) - 1) << field;
+        touched |= bits;
         if (!active())
         {
             if (on && late & bits)
@@ -259,6 +263,7 @@ namespace bat
             realknown |= bits;
             late &= ~bits;
             curstate = -1;
+            changes++;
             return false;
         }
         if ((wantknown & bits) == bits && !memcmp(want + field, value, count * 4))
@@ -279,7 +284,10 @@ namespace bat
             held();
         }
         if (field < NKEY)
+        {
             curstate = -1;
+            changes++;
+        }
         return true;
     }
 
@@ -329,7 +337,10 @@ namespace bat
         realknown &= ~bits;
         late &= ~bits;
         if (bits & (1u << NKEY) - 1)
+        {
             curstate = -1;
+            changes++;
+        }
     }
 
     // the matrix was changed by a call we do not follow
@@ -576,7 +587,7 @@ namespace bat
         if (masked && !s.prog && wantknown >> ALPHA & 1 && !want[ALPHA])
             s.care = ~(1u << TEX | 1u << SHIN | 15u << COL);
         if (!s.prog)
-            s.care &= ~(((1u << NU) - 1) << UNI);
+            s.care &= ~(((1u << NU) - 1) << UNI | 1u << RELIEF);
         if (wantknown >> POFF & 1 && !want[POFF])
             s.care &= ~(3u << PF);
         if (wantknown >> CULL & 1 && !want[CULL])
@@ -653,6 +664,7 @@ namespace bat
             flush();
             nstates = 0;
             memset(hash, 0, sizeof hash);
+            epoch++;
             curstate = -1;
         }
         return true;
@@ -914,6 +926,7 @@ namespace bat
         memset(entries, 0, NENTRY * sizeof(Entry));
         nentries = nverts = nidx = 0;
         cn.resets++;
+        epoch++;
     }
 
     // forgets what is not drawn any more, mostly places where moving things were
@@ -956,6 +969,7 @@ namespace bat
         {
             nstates = 0;
             memset(hash, 0, sizeof hash);
+            epoch++;
         }
         curstate = -1;
     }

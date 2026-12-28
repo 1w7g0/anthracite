@@ -31,6 +31,14 @@ namespace bat
                 R(glDisable)(c);
             return;
         }
+        case RELIEF:
+            if (draw::runit != draw::RELIEFUNIT + 1)
+            {
+                g_unit(0x84c0 + draw::RELIEFUNIT);
+                draw::runit = draw::RELIEFUNIT + 1;
+            }
+            R(glBindTexture)(GL_TEXTURE_2D, v);
+            return;
         case FACE:
             R(glCullFace)(v);
             return;
@@ -124,7 +132,7 @@ namespace bat
         nnewverts = nnewidx = 0;
         if (vcap == MOSTVERTS)
             return true;
-        vcap = vcap ? vcap * 2 : 1 << 18;
+        vcap = vcap ? MOSTVERTS : MOSTVERTS / 4;
         icap = vcap * 3;
         if (!vbo)
         {
@@ -220,6 +228,7 @@ namespace bat
             realknown |= 1u << BLEND;
             late &= ~(1u << BLEND);
             curstate = -1;
+            changes++;
         }
         if (dmask < 0)
         {
@@ -284,6 +293,7 @@ namespace bat
     {
         if (!waiting())
             return;
+        cn.breaks++;
         static int count[NSTATE];
         static U start[NSTATE], order[NSTATE];
         static GLsizei nindices[NITEM];

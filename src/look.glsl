@@ -280,7 +280,9 @@ out vec4 t1;
 out vec3 gN, gP, gM;
 out vec4 gC;
 out vec3 gH; // gM, gH: normal and place on the map
+out vec2 gT; // in squares of 16 m
 void main() {
+    gT = gl_MultiTexCoord0.xy;
     vec4 e = gl_ModelViewMatrix * gl_Vertex;
     gP = e.xyz;
     gN = gl_NormalMatrix * gl_Normal;
@@ -324,11 +326,22 @@ layout(location = 51) uniform sampler2D tex2;
 layout(location = 52) uniform sampler2D tex3;
 layout(location = 53) uniform int lkTex; // how they go together, see recipe() in look.h
 #endif
+#ifdef GROUND_LAYERS // see ground.h
+layout(location = 57) uniform usamplerBuffer squares;
+layout(location = 58) uniform sampler2DArray masks;
+layout(location = 59) uniform sampler2D wholeMap;
+layout(location = 60) uniform sampler2D clouds;
+layout(location = 61) uniform sampler2DArray kinds[4];
+layout(location = 65) uniform vec2 wholeScale; // x is 0 for squares with layers
+layout(location = 66) uniform vec4 cloud; // scale, offset; w: sharpness of all textures
+layout(location = 67) uniform vec2 mapSize; // in squares
+#endif
 in vec2 t0, t2, t3;
 in vec4 t1;
 in vec3 gN, gP, gM;
 in vec4 gC;
 in vec3 gH;
+in vec2 gT;
 layout(location = 54)
     uniform vec4 lkView; // x: 1 contour lines, 2 map, +0.25 grid; y: supersampling; z: heights loaded; w: kinds loaded
 layout(location = 55) uniform sampler2D lkSurvey; // heights, in squares of 8 m
@@ -573,11 +586,69 @@ vec3 lkGrid(vec3 c) {
     return mix(c, lkLin(vec3(0.24, 0.28, 0.58)) * (lkView.x > 1.5 ? 1.0 : 0.25), a);
 }
 
+#ifdef GROUND_LAYERS
+vec3 lkKindAt(int at, vec2 dx, vec2 dy) {
+    uint place = texelFetch(squares, at).r;
+    float scale = uintBitsToFloat(texelFetch(squares, at + 1).r);
+    vec3 p = vec3(gT * scale, float(place & 255u));
+    dx *= scale;
+    dy *= scale;
+    switch (place >> 8) {
+    case 0u:
+        return textureGrad(kinds[0], p, dx, dy).rgb;
+    case 1u:
+        return textureGrad(kinds[1], p, dx, dy).rgb;
+    case 2u:
+        return textureGrad(kinds[2], p, dx, dy).rgb;
+    default:
+        return textureGrad(kinds[3], p, dx, dy).rgb;
+    }
+}
+
+float lkMask(uint n, vec2 p) {
+    vec2 corner = vec2(float(n % 256u), float(n / 256u % 256u)) * 16.0;
+    return textureLod(masks, vec3((corner + clamp(p * 16.0, 0.5, 15.5)) / 4096.0, float(n / 65536u)), 0.0).r;
+}
+
+// Two kinds and the mask between them, then pairs that have a second mask for the pair, and maybe one more alone
+vec3 lkLayers() {
+    vec2 dx = dFdx(gT) * cloud.w, dy = dFdy(gT) * cloud.w;
+    if (wholeScale.x > 0.0)
+        return textureGrad(wholeMap, gT * wholeScale, dx * wholeScale, dy * wholeScale).rgb;
+    ivec2 square = ivec2(clamp(floor(gT), vec2(0.0), mapSize - 1.0));
+    vec2 p = gT - vec2(square);
+    int at = (square.y * int(mapSize.x) + square.x) * 2;
+    uint list = texelFetch(squares, at).r, mask = texelFetch(squares, at + 1).r;
+    int first = int(list >> 8) * 2, n = int(list & 255u);
+    vec3 c = lkKindAt(first, dx, dy);
+    if (n > 1)
+        c = mix(c, lkKindAt(first + 2, dx, dy), lkMask(mask, p));
+    for (int i = 2; i < n; i += 2) {
+        vec3 next = lkKindAt(first + 2 * i, dx, dy);
+        uint over = mask + uint(i) - 1u;
+        if (i + 1 < n) {
+            next = mix(next, lkKindAt(first + 2 * i + 2, dx, dy), lkMask(over, p));
+            over++;
+        }
+        c = mix(c, next, lkMask(over, p));
+    }
+    return c;
+}
+#endif
+
 void main() {
+#ifdef GROUND_LAYERS
+    vec4 a = vec4(lkLayers(), 1.0);
+#else
     vec4 a = texture2D(tex0, t0);
+#endif
     vec3 wide = vec3(1.0);
     a.a *= gC.a;
-#ifndef GROUND_SHADOW
+#ifdef GROUND_LAYERS
+    if (cloud.x > 0.0)
+        wide = textureGrad(clouds, gT * cloud.x + cloud.yz, dFdx(gT) * cloud.x * cloud.w, dFdy(gT) * cloud.x * cloud.w)
+                   .rgb;
+#elif !defined(GROUND_SHADOW)
     vec4 b = texture2D(tex1, t1.xy), m = texture2D(tex2, t2),
          d = texture2D(tex3, t3); // two kinds of ground, a mask, and a large pattern that hides the repetition
     if ((lkTex & 1) != 0) {

@@ -234,8 +234,10 @@ struct Timed
 static FILE* g_drawcsv;
 #include "draw.h"
 #include "batch.h"
+#include "still.h"
 #include "decals.h"
 #include "detail.h"
+#include "moving.h"
 
 static void draw::b_all()
 {
@@ -257,9 +259,9 @@ static bool draw::b_on()
     return bat::on;
 }
 
-static bool draw::b_tex(unsigned id)
+static bool draw::b_tex(unsigned unit, unsigned id)
 {
-    return bat::set1(bat::TEX, id);
+    return bat::set1(unit ? bat::RELIEF : bat::TEX, id);
 }
 
 static bool draw::b_cap(unsigned c, unsigned v)
@@ -285,6 +287,8 @@ static void g_unit(GLenum u)
 static void lk_run(void (*f)(unsigned), unsigned a);
 static void lk_wait(void (*f)(unsigned), unsigned a); // returns when it is done
 #include "woods.h"
+#include "ground.h"
+#include "grass.h"
 static const char* lk_source(unsigned sh, int n, const char* const* s, const int* len); // src/look.h, on the thread that draws
 #include "wrappers.inc"
 #define R(f) reinterpret_cast<decltype(&::f)>(g_real[F_##f])
@@ -381,10 +385,9 @@ static void arrays_off()
 
 static void draw_tiles()
 {
-    if (look::models || look::ground || look::view)
-        lk_run(look::r_before, 0);
     using namespace draw;
-    U n = nrt;
+    if (runs[0].count && (look::models || look::ground || look::view))
+        lk_run(look::r_before, 0);
     nrt = 0;
     cn.truns++;
     R(glPushClientAttrib)(GL_CLIENT_VERTEX_ARRAY_BIT);
@@ -416,7 +419,19 @@ static void draw_tiles()
     R(glColorPointer)(3, GL_FLOAT, z, reinterpret_cast<void*>(offsetof(Point, c)));
     R(glEnableClientState)(GL_NORMAL_ARRAY);
     R(glNormalPointer)(GL_BYTE, z, reinterpret_cast<void*>(offsetof(Point, n)));
-    p_MDE(GL_TRIANGLES, rn, GL_UNSIGNED_SHORT, ro, n, rb);
+    for (Run& r : runs)
+    {
+        const U n = r.count;
+        if (!n)
+            continue;
+        r.count = 0;
+        const bool ours = &r != runs;
+        if (ours)
+            ground::begin(&r == runs + 2);
+        p_MDE(GL_TRIANGLES, r.n, GL_UNSIGNED_SHORT, r.at, n, r.base);
+        if (ours)
+            ground::end();
+    }
     R(glPopClientAttrib)();
 }
 
@@ -1381,9 +1396,9 @@ static void window(double t)
     {
         auto& c = draw::cn;
         auto& b = bat::cn;
-        fprintf(g_drawcsv, "%.0f,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", ts, c.tiles, c.builds, c.hashes,
-                c.plain, draw::held, c.truns, c.runs, c.quads, c.single, c.drop, c.sent, c.sdrop, c.ssent, b.items, b.walls, b.draws,
-                b.soft, b.through, b.flushes, b.bakes, b.resets, bat::hold >> 20);
+        fprintf(g_drawcsv, "%.0f,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", ts, c.tiles, c.builds,
+                c.hashes, c.plain, draw::held, c.truns, c.runs, c.quads, c.single, c.drop, c.sent, c.sdrop, c.ssent, b.items, b.walls,
+                b.draws, b.soft, b.through, b.flushes, b.bakes, b.resets, bat::hold >> 20, still::cn.hits, still::cn.walks);
         for (unsigned* w : {bat::why, bat::idle})
         {
             fprintf(g_drawcsv, w == bat::why ? "# batches ended by" : "# nothing waiting");
@@ -1694,10 +1709,13 @@ static void install_draw(int mask)
             return GetPrivateProfileIntA("fixes", k, d, g_ini) != 0 ? 1 : 0;
         };
         mask = on("tiles", 0) | on("quads", 0) << 1 | on("uniforms", 0) << 2 | on("state", 0) << 4 | on("batch", 0) << 5 |
-               on("decals", 1) << 6;
+               on("decals", 1) << 6 | on("ground", 1) << 8 | on("still", 1) << 9 | on("grass", 1) << 10;
     }
     bool ok = draw::set(GetModuleHandleA(nullptr), mask & 23);
+    ground::on = (mask & 256) != 0;
     ok &= bat::turn(mask & 32 && draw::live & draw::STATE);
+    still::on = bat::on && mask & 512;
+    grass::on = (mask & 1024) != 0;
     ok &= decals::turn(mask & 64 && draw::live & draw::TILES);
     FILE*& f = g_drawcsv;
     if (!f)
@@ -1706,7 +1724,7 @@ static void install_draw(int mask)
         if (f)
             fprintf(f, "t_ms,tiles,builds,hashes,plain,held_verts,tile_runs,runs,quads,single,uniform_skipped,uniform_sent,"
                        "state_skipped,state_sent,batched,walls,batch_draws,batch_soft,drawn_through,batch_flushes,copied,"
-                       "copy_resets,held_mb\n");
+                       "copy_resets,held_mb,models_kept,models_walked\n");
     }
     if (f)
         fprintf(f, "# frame %u wanted %d on %u %s\n", g_frame, mask, draw::live, ok ? "ok" : "NOT ALL"), fflush(f);
@@ -1975,6 +1993,12 @@ static BOOL do_swap(HDC dc, BOOL(__stdcall* real)(HDC))
             if (g_frames)
                 fprintf(g_frames, "# far trees stay %s\n", ok ? "ok" : "NOT INSTALLED");
         }
+        if (GetPrivateProfileIntA("fixes", "moving", 1, g_ini))
+        {
+            moving::on = moving::install();
+            if (g_frames)
+                fprintf(g_frames, "# moving camera %s\n", moving::on ? "ok" : "NOT INSTALLED");
+        }
         {
             bool ok = detail::install();
             if (g_frames)
@@ -2009,6 +2033,15 @@ static BOOL do_swap(HDC dc, BOOL(__stdcall* real)(HDC))
         bool far_trees = draw::exe && woods::install();
         if (g_frames)
             fprintf(g_frames, "# distant trees %s\n", far_trees ? "ok" : "NOT INSTALLED");
+        bool squares = draw::exe && ground::install();
+        if (g_frames)
+            fprintf(g_frames, "# ground in one go %s\n", squares ? "ok" : "NOT INSTALLED");
+        bool models = draw::exe && units::ok() && still::install();
+        if (g_frames)
+            fprintf(g_frames, "# unchanged models %s\n", models ? "ok" : "NOT INSTALLED");
+        bool tufts = draw::exe && grass::install();
+        if (g_frames)
+            fprintf(g_frames, "# grass from lists %s\n", tufts ? "ok" : "NOT INSTALLED");
         install_list();
         install_app6();
         ulist::over_all = graphics::battle;
@@ -2172,6 +2205,7 @@ extern "C" BOOL __stdcall x_wglMakeCurrent(HDC dc, HGLRC c)
                 bat::newcontext();
                 decals::newcontext();
                 woods::newcontext();
+                ground::newcontext();
                 look::newcontext();
                 app6::newcontext();
             }
