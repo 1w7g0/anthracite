@@ -266,6 +266,8 @@ namespace bat
             }
         if (look::models || look::ground || look::view)
             lk_run(look::r_before, s.list);
+        if (realknown >> ALPHA & 1 && real[ALPHA] && realknown >> TEX & 1 && real[TEX] < 1 << 18 && look::many[real[TEX]] == look::PLAIN)
+            lk_run(look::r_leafy, real[TEX]);
         cn.draws++;
     }
 

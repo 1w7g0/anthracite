@@ -14,6 +14,7 @@ namespace app6
     enum
     {
         SIZE = 128,
+        MARK_LIGHT = 60, // how much lighter than the frame size marks and staffs are, per cent
         BYTES = 43690, // one symbol: all sizes from 128 to 1 pixels square, 2 bytes a pixel
         MOST = 1 << 18 // texture numbers we follow
     };
@@ -104,10 +105,10 @@ namespace app6
 #define A6GL                                                                                                                               \
     G(void, glBindTexture, GLenum, GLuint)                                                                                                 \
     G(void, glGetFloatv, GLenum, float*)                                                                                                   \
-    G(void, glGenTextures, int, GLuint*) G(void, glGetIntegerv, GLenum, int*) G(void, glPixelStorei, GLenum, int)                          \
-        G(void, glPopClientAttrib) G(void, glPushClientAttrib, GLbitfield)                                                                 \
-            G(void, glTexImage2D, GLenum, int, int, int, int, int, GLenum, GLenum, const void*)                                            \
-                G(void, glTexParameteri, GLenum, GLenum, int)
+    G(void, glGenTextures, int, GLuint*)                                                                                                   \
+    G(void, glGetIntegerv, GLenum, int*) G(void, glPixelStorei, GLenum, int) G(void, glPopClientAttrib)                                    \
+        G(void, glPushClientAttrib, GLbitfield) G(void, glTexImage2D, GLenum, int, int, int, int, int, GLenum, GLenum, const void*)        \
+            G(void, glTexParameteri, GLenum, GLenum, int)
 #define G(r, n, ...) r(__stdcall* n)(__VA_ARGS__);
         A6GL
 #undef G
@@ -420,15 +421,16 @@ namespace app6
         {
             for (int i = 0; i < n * n; i++, from += 2)
             {
-                int alpha = from[0], black = from[1];
+                int alpha = from[0], black = from[1], white = 0;
                 if (mark)
                 {
+                    white = (255 - mark[1]) * mark[0] / 255 * MARK_LIGHT / 100;
                     black = (black * (255 - mark[0]) + mark[1] * mark[0]) / 255;
                     alpha = max(alpha, static_cast<int>(mark[0]));
                     mark += 2;
                 }
                 for (int c = 0; c < 3; c++)
-                    px[i * 4 + c] = static_cast<BYTE>(p.c[c] * (255 - black) / 255);
+                    px[i * 4 + c] = static_cast<BYTE>((p.c[c] + (255 - p.c[c]) * white / 255) * (255 - black) / 255);
                 px[i * 4 + 3] = static_cast<BYTE>(alpha);
             }
             gl.glTexImage2D(GL_TEXTURE_2D, l, GL_RGBA8, n, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);

@@ -88,15 +88,16 @@ namespace look
 #define LK1(G)                                                                                                                             \
     G(void, glGetLightfv, GLenum, GLenum, float*)                                                                                          \
     G(void, glGetTexLevelParameteriv, GLenum, int, GLenum, int*)                                                                           \
-    G(void, glClear, GLbitfield) G(void, glClearColor, float, float, float, float) G(void, glDepthFunc, GLenum)                            \
-        G(void, glLineWidth, float) G(void, glPointSize, float) G(void, glTexParameterf, GLenum, GLenum, float)                            \
-            G(void, glGetTexEnviv, GLenum, GLenum, int*) G(void, glGetIntegerv, GLenum, int*) G(void, glGetFloatv, GLenum, float*)         \
-                G(GLboolean, glIsEnabled, GLenum) G(void, glPushAttrib, GLbitfield) G(void, glPopAttrib, void) G(void, glEnable, GLenum)   \
-                    G(void, glDisable, GLenum) G(void, glBegin, GLenum) G(void, glVertex2f, float, float) G(void, glEnd, void)             \
-                        G(void, glViewport, int, int, int, int) G(void, glColorMask, GLboolean, GLboolean, GLboolean, GLboolean)           \
-                            G(void, glDepthMask, GLboolean) G(void, glPolygonMode, GLenum, GLenum)                                         \
-                                G(void, glGenTextures, GLsizei, GLuint*) G(void, glDeleteTextures, GLsizei, const GLuint*)                 \
-                                    G(void, glBindTexture, GLenum, GLuint) G(void, glTexParameteri, GLenum, GLenum, int)                   \
+    G(void, glClear, GLbitfield)                                                                                                           \
+    G(void, glClearColor, float, float, float, float) G(void, glDepthFunc, GLenum) G(void, glLineWidth, float) G(void, glPointSize, float) \
+        G(void, glTexParameterf, GLenum, GLenum, float) G(void, glGetTexEnviv, GLenum, GLenum, int*) G(void, glGetIntegerv, GLenum, int*)  \
+            G(void, glGetFloatv, GLenum, float*) G(GLboolean, glIsEnabled, GLenum) G(void, glPushAttrib, GLbitfield)                       \
+                G(void, glPopAttrib, void) G(void, glEnable, GLenum) G(void, glDisable, GLenum) G(void, glBegin, GLenum)                   \
+                    G(void, glVertex2f, float, float) G(void, glEnd, void) G(void, glViewport, int, int, int, int)                         \
+                        G(void, glColorMask, GLboolean, GLboolean, GLboolean, GLboolean) G(void, glDepthMask, GLboolean)                   \
+                            G(void, glPolygonMode, GLenum, GLenum) G(void, glGenTextures, GLsizei, GLuint*)                                \
+                                G(void, glDeleteTextures, GLsizei, const GLuint*) G(void, glBindTexture, GLenum, GLuint)                   \
+                                    G(void, glTexParameteri, GLenum, GLenum, int)                                                          \
                                         G(void, glTexImage2D, GLenum, int, int, int, int, int, GLenum, GLenum, const void*)                \
                                             G(void, glPixelStorei, GLenum, int)                                                            \
                                                 G(void, glTexSubImage2D, GLenum, int, int, int, int, int, GLenum, GLenum, const void*)     \
@@ -105,16 +106,17 @@ namespace look
 #define LK2(G)                                                                                                                             \
     G(void, glGetFramebufferAttachmentParameteriv, GLenum, GLenum, GLenum, int*)                                                           \
     G(void, glActiveTexture, GLenum)                                                                                                       \
-    G(GLuint, glCreateShader, GLenum) G(void, glShaderSource, GLuint, int, const char* const*, const int*)                                 \
-        G(void, glCompileShader, GLuint) G(void, glGetShaderiv, GLuint, GLenum, int*)                                                      \
-            G(void, glGetShaderInfoLog, GLuint, int, int*, char*) G(void, glDeleteShader, GLuint) G(GLuint, glCreateProgram, void)         \
-                G(void, glAttachShader, GLuint, GLuint) G(void, glLinkProgram, GLuint) G(void, glGetProgramiv, GLuint, GLenum, int*)       \
-                    G(void, glGetProgramInfoLog, GLuint, int, int*, char*) G(void, glDeleteProgram, GLuint) G(void, glUseProgram, GLuint)  \
-                        G(int, glGetUniformLocation, GLuint, const char*) G(void, glUniform1i, int, int)                                   \
-                            G(void, glUniform2f, int, float, float) G(void, glUniform3f, int, float, float, float)                         \
-                                G(void, glGetUniformiv, GLuint, int, int*) G(void, glUniform4f, int, float, float, float, float)           \
-                                    G(GLenum, glCheckFramebufferStatus, GLenum) G(void, glGenFramebuffers, int, GLuint*)                   \
-                                        G(void, glDeleteFramebuffers, int, const GLuint*) G(void, glBindFramebuffer, GLenum, GLuint)       \
+    G(GLuint, glCreateShader, GLenum)                                                                                                      \
+    G(void, glShaderSource, GLuint, int, const char* const*, const int*) G(void, glCompileShader, GLuint)                                  \
+        G(void, glGetShaderiv, GLuint, GLenum, int*) G(void, glGetShaderInfoLog, GLuint, int, int*, char*) G(void, glDeleteShader, GLuint) \
+            G(GLuint, glCreateProgram, void) G(void, glAttachShader, GLuint, GLuint) G(void, glLinkProgram, GLuint)                        \
+                G(void, glGetProgramiv, GLuint, GLenum, int*) G(void, glGetProgramInfoLog, GLuint, int, int*, char*)                       \
+                    G(void, glDeleteProgram, GLuint) G(void, glUseProgram, GLuint) G(int, glGetUniformLocation, GLuint, const char*)       \
+                        G(void, glUniform1i, int, int) G(void, glUniform2f, int, float, float)                                             \
+                            G(void, glUniform3f, int, float, float, float) G(void, glGetUniformiv, GLuint, int, int*)                      \
+                                G(void, glUniform4f, int, float, float, float, float) G(GLenum, glCheckFramebufferStatus, GLenum)          \
+                                    G(void, glGenFramebuffers, int, GLuint*) G(void, glDeleteFramebuffers, int, const GLuint*)             \
+                                        G(void, glBindFramebuffer, GLenum, GLuint)                                                         \
                                             G(void, glFramebufferTexture2D, GLenum, GLenum, GLenum, GLuint, int)
 #define G(r, n, ...) r(__stdcall* n)(__VA_ARGS__);
 
@@ -712,10 +714,16 @@ namespace look
         bool bad;
     } S;
 
+    enum : BYTE
+    {
+        PLAIN = 1,
+        LEAFY
+    };
+
     // the shadow map and its size; textures with smaller sizes, and whether they are set to sharp
     static GLuint lastt;
     static int lasts;
-    static BYTE many[1 << 18];
+    static BYTE many[1 << 18]; // 0 no smaller sizes, else its kind
     static int given;
 
     static void newcontext()
@@ -1312,11 +1320,24 @@ namespace look
         gl.glViewport(0, 0, size, size);
     }
 
-    // SHARP TEXTURES: anisotropic filtering for every texture with mip levels
-    static void slope(GLuint t, float a)
+    // SHARP TEXTURES: anisotropic filtering for every texture with mip levels. Leaves get little of it: there are
+    // many layers of them, the full 16 steps took a third of the picture's time in a wood and look the same.
+    static void slope(GLuint t)
     {
         gl.glBindTexture(GL_TEXTURE_2D, t);
-        gl.glTexParameterf(GL_TEXTURE_2D, 0x84FE, a);
+        gl.glTexParameterf(GL_TEXTURE_2D, 0x84FE, !sharp ? 1.f : many[t] == LEAFY ? 2.f : 16.f);
+    }
+
+    // something with holes is drawn with it
+    static void r_leafy(unsigned t)
+    {
+        if (!ready())
+            return;
+        many[t] = LEAFY;
+        int was;
+        gl.glGetIntegerv(GL_TEXTURE_BINDING_2D, &was);
+        slope(t);
+        gl.glBindTexture(GL_TEXTURE_2D, was);
     }
 
     static void r_shrink(unsigned f)
@@ -1327,7 +1348,7 @@ namespace look
         gl.glGetIntegerv(GL_TEXTURE_BINDING_2D, &t);
         if (t <= 0 || t >= 1 << 18)
             return;
-        many[t] = 1;
+        many[t] = PLAIN;
         if (sharp)
             gl.glTexParameterf(GL_TEXTURE_2D, 0x84FE, 16);
     }
@@ -1342,7 +1363,7 @@ namespace look
         gl.glGetIntegerv(GL_TEXTURE_BINDING_2D, &was);
         for (int i = 1; i < 1 << 18; i++)
             if (many[i])
-                slope(i, sharp ? 16.f : 1.f);
+                slope(i);
         gl.glBindTexture(GL_TEXTURE_2D, was);
     }
 

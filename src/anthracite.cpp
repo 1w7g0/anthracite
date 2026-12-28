@@ -234,6 +234,7 @@ struct Timed
 static FILE* g_drawcsv;
 #include "draw.h"
 #include "batch.h"
+#include "decals.h"
 
 static void draw::b_all()
 {
@@ -414,6 +415,40 @@ static void draw_tiles()
     R(glNormalPointer)(GL_BYTE, z, reinterpret_cast<void*>(offsetof(Point, n)));
     p_MDE(GL_TRIANGLES, rn, GL_UNSIGNED_SHORT, ro, n, rb);
     R(glPopClientAttrib)();
+}
+
+// glDrawRangeElements: true if the game draws the example of a group of decals. The whole group takes its place
+static bool decals::group()
+{
+    if (!drawing)
+        return false;
+    if (!drawing_count)
+        return true;
+    if (draw::pend)
+        draw::flush();
+    if (look::models || look::ground || look::view)
+        lk_run(look::r_before, 0);
+    R(glPushClientAttrib)(GL_CLIENT_VERTEX_ARRAY_BIT);
+    bind();
+    arrays_off();
+    for (int u = 7; u >= 0; u--)
+    {
+        draw::p_Client(0x84c0 + u);
+        if (u)
+            R(glDisableClientState)(GL_TEXTURE_COORD_ARRAY);
+    }
+    const U stride = sizeof(Point);
+    R(glVertexPointer)(3, GL_FLOAT, stride, nullptr);
+    R(glNormalPointer)(GL_FLOAT, stride, reinterpret_cast<void*>(offsetof(Point, normal)));
+    R(glTexCoordPointer)(2, GL_FLOAT, stride, reinterpret_cast<void*>(offsetof(Point, texcoord)));
+    draw::p_MDE(GL_TRIANGLES, counts.data() + drawing_first, GL_UNSIGNED_SHORT, offsets.data() + drawing_first, drawing_count,
+                bases.data() + drawing_first);
+    R(glPopClientAttrib)();
+    draw::p_Bind(0x8892, draw::arraybuf);
+    if (bat::on)
+        bat::spoil();
+    drawing_count = 0;
+    return true;
 }
 
 static void draw_quads()
@@ -1648,10 +1683,12 @@ static void install_draw(int mask)
         {
             return GetPrivateProfileIntA("fixes", k, d, g_ini) != 0 ? 1 : 0;
         };
-        mask = on("tiles", 0) | on("quads", 0) << 1 | on("uniforms", 0) << 2 | on("state", 0) << 4 | on("batch", 0) << 5;
+        mask = on("tiles", 0) | on("quads", 0) << 1 | on("uniforms", 0) << 2 | on("state", 0) << 4 | on("batch", 0) << 5 |
+               on("decals", 1) << 6;
     }
     bool ok = draw::set(GetModuleHandleA(nullptr), mask & 23);
     ok &= bat::turn(mask & 32 && draw::live & draw::STATE);
+    ok &= decals::turn(mask & 64 && draw::live & draw::TILES);
     FILE*& f = g_drawcsv;
     if (!f)
     {
@@ -1928,6 +1965,12 @@ static BOOL do_swap(HDC dc, BOOL(__stdcall* real)(HDC))
             if (g_frames)
                 fprintf(g_frames, "# far trees stay %s\n", ok ? "ok" : "NOT INSTALLED");
         }
+        if (int fps = GetPrivateProfileIntA("fixes", "aim", 60, g_ini))
+        {
+            bool ok = trees::aim(GetModuleHandleA(nullptr), fps);
+            if (g_frames)
+                fprintf(g_frames, "# detail for %d fps %s\n", fps, ok ? "ok" : "NOT INSTALLED");
+        }
         {
             bool ok = camera::fixsight();
             if (g_frames)
@@ -2109,6 +2152,7 @@ extern "C" BOOL __stdcall x_wglMakeCurrent(HDC dc, HGLRC c)
                 rt::end();
                 draw::newcontext();
                 bat::newcontext();
+                decals::newcontext();
                 look::newcontext();
                 app6::newcontext();
             }

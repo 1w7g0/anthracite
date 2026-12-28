@@ -451,7 +451,7 @@ def read_drawing(path):
 def mark(unit_size, staff):
     """Above the frame how big the unit is, below it a headquarters' staff.
 
-    In the side's colour with a black edge, so that they show on dark ground.
+    With a black edge, and filled with a lighter tone of the side's colour (src/app6.h), so that they show on any ground.
     """
     pictures = []
     for size in SIZES:
@@ -464,7 +464,7 @@ def mark(unit_size, staff):
         frame_bottom = size - frame_top
         middle = size / 2
         edge = {64: 1.6, 32: 1.1, 16: .8}[size]
-        radius = (frame_top - .2) / 2
+        radius = (frame_top + line_width * scale) / 2  # down to the inner edge of the frame's outline
 
         def dot(x, y):
             return radius - np.hypot(pad.x - x, pad.y - y)
@@ -476,13 +476,13 @@ def mark(unit_size, staff):
         shapes = []
         dots = {1: 1, 2: 1, 3: 2, 4: 3}.get(unit_size, 0)
         for i in range(dots):
-            shapes.append(dot(middle + (i - (dots - 1) / 2) * (2 * radius - edge * .4), radius + .1))
+            shapes.append(dot(middle + (i - (dots - 1) / 2) * (2 * radius - edge * .4), radius))
         for x in {5: (0,), 6: (-.9, .9)}.get(unit_size, ()):
             shapes.append(box(middle + x * radius - radius * .75, 0, middle + x * radius + radius * .75,
                               frame_top + edge))
         if staff:
             x = (half - 75 - line_width / 2) * scale
-            shapes.append(box(x, frame_bottom - edge, x + 3.4 * edge, size + 9))
+            shapes.append(box(x, frame_bottom - edge, x + 4.2 * edge, size + 9))
 
         solid = np.zeros((2 * size, 2 * size))
         colour = np.zeros((2 * size, 2 * size))

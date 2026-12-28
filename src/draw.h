@@ -3,6 +3,11 @@
 #include <emmintrin.h>
 #include <stddef.h>
 
+namespace decals
+{
+    struct Range;
+}
+
 namespace draw
 {
     using U = unsigned;
@@ -47,9 +52,11 @@ namespace draw
         int stride;
         BYTE b[4];
         int nx, ny, border;
-        BYTE c[0x70];
-        Tile** tiles;
-        BYTE d[8];
+        BYTE c[4];
+        U tile_count;
+        BYTE d[0x68];
+        Tile **tiles, **tile_list; // with a border around the map, and without
+        BYTE f[4];
         float* height;
         int hstride;
         BYTE e[0x116e9c];
@@ -62,10 +69,14 @@ namespace draw
         BYTE a[0x3c];
         int ix, iy, x, y, lod;
         Map* map;
+        BYTE b[0x10];
+        decals::Range* decals;
+        bool visible;
     };
 
     static_assert(offsetof(Map, nx) == 0x14 && offsetof(Map, tiles) == 0x90 && offsetof(Map, height) == 0x9c &&
-                      offsetof(Map, normal) == 0x116f40 && offsetof(Tile, lod) == 0x4c && offsetof(Tile, map) == 0x50,
+                      offsetof(Map, normal) == 0x116f40 && offsetof(Tile, lod) == 0x4c && offsetof(Tile, map) == 0x50 &&
+                      offsetof(Map, tile_count) == 0x24 && offsetof(Tile, decals) == 0x64,
                   "layout");
 
     struct Entry
@@ -73,6 +84,7 @@ namespace draw
         Tile* t;
         U key, frame, base;
         int cls;
+        U checked; // ground_version when h was taken, 0: the ground has changed since
         __m128i h;
     };
 
@@ -90,7 +102,8 @@ namespace draw
 
     enum
     {
-        NENTRY = 1 << 17,
+        NENTRY = 1 << 17, // squares of a map
+        RECHECK = 64, // pictures after which a square is looked at again anyway
         NSHAPE = 1 << 16,
         NTILERUN = 1 << 16,
         MOSTPOINTS = 1 << 22,
@@ -99,7 +112,7 @@ namespace draw
 
     static Entry* entries;
     static Shape* shape;
-    static U nentries, held, pointcap, *spare[5], nspare[5], lastempty; // spare: free places in the buffer, per detail level
+    static U ground_version = 1, held, pointcap, *spare[5], nspare[5], lastempty; // spare: free places in the buffer, per detail level
     static GLuint tvbo, tibo, arraybuf;
     static unsigned short* tri;
     static U ntri, sent;
@@ -226,18 +239,24 @@ namespace draw
         return sum / 81;
     }
 
-    static Entry* findentry(Tile* t)
+    static Entry* findentry(const Tile* t)
     {
-        U i = (reinterpret_cast<U>(t) >> 4) * 0x9E3779B1u >> 15;
-        while (entries[i].t && entries[i].t != t)
-            i = (i + 1) & (NENTRY - 1);
-        return entries + i;
+        U i = t->iy * t->map->nx + t->ix;
+        return i < NENTRY ? entries + i : nullptr;
+    }
+
+    // called when the game has reshaped the ground of a square, or made the square
+    static void __cdecl ground_changed(const Tile* t)
+    {
+        Entry* e = entries && t->map ? findentry(t) : nullptr;
+        if (e)
+            e->checked = 0;
     }
 
     static void empty()
     {
         memset(entries, 0, NENTRY * sizeof(Entry));
-        nentries = held = 0;
+        held = 0;
         memset(nspare, 0, sizeof nspare);
         lastempty = frame;
     }
@@ -319,26 +338,22 @@ namespace draw
             return;
         }
         Entry* e = findentry(t);
-        if (!e->t || e->key != key || e->frame != frame)
+        if (!e)
         {
-            // seen in the last picture: check for changes only every fourth time
-            bool lately = e->t && e->key == key && e->cls == lod + 1 && e->frame == frame - 1 && (reinterpret_cast<U>(t) >> 6 ^ frame) & 3;
-            __m128i h = lately ? e->h : hash(t);
-            if (!e->t || e->cls != lod + 1 || _mm_movemask_epi8(_mm_cmpeq_epi32(h, e->h)) != 0xffff)
+            cn.plain++;
+            leaf();
+            return;
+        }
+        if (e->t != t || e->key != key || e->frame != frame)
+        {
+            bool sure = e->t == t && e->key == key && e->cls == lod + 1 && e->checked == ground_version &&
+                        (static_cast<U>(e - entries) ^ frame) % RECHECK;
+            __m128i h = sure ? e->h : hash(t);
+            if (e->t != t || e->cls != lod + 1 || _mm_movemask_epi8(_mm_cmpeq_epi32(h, e->h)) != 0xffff)
             {
                 if (nrt)
                     flush(); // the waiting run may still use the old points
-                if (!e->t && nentries > NENTRY * 3 / 4)
-                {
-                    empty();
-                    e = findentry(t);
-                }
-                if (!e->t)
-                {
-                    nentries++;
-                    e->t = t;
-                    e->cls = 0;
-                }
+                e->t = t;
                 // full: get a bigger buffer, or start again
                 if (!place(e, lod))
                 {
@@ -360,8 +375,6 @@ namespace draw
                         p_Bind(0x8892, arraybuf);
                     }
                     empty();
-                    e = findentry(t);
-                    nentries++;
                     e->t = t;
                     place(e, lod);
                 }
@@ -374,6 +387,8 @@ namespace draw
             }
             e->key = key;
             e->frame = frame;
+            if (!sure)
+                e->checked = ground_version;
         }
         b_all();
         if (nrun || nrt == NTILERUN)
@@ -822,17 +837,47 @@ namespace draw
         return true;
     }
 
-    // the four calls in the game's tile drawer
+    static void *r_measure, *r_shade;
+
+    static __declspec(naked) void h_measure()
+    {
+        __asm
+        {
+            // ecx: the square, xmm1: another argument
+            push ecx
+            sub esp, 4
+            movss [esp], xmm1
+            push ecx
+            call ground_changed
+            add esp, 4
+            movss xmm1, [esp]
+            add esp, 4
+            pop ecx
+            jmp [r_measure]
+        }
+    }
+
+    static __declspec(naked) void h_shade()
+    {
+        __asm
+        {
+            inc dword ptr [ground_version]
+            jmp [r_shade]
+        }
+    }
+
+    // the four calls in the game's tile drawer, and those that change the ground: 0x31e750 measures a square
+    // after its heights were changed, 0x325810 begins to shade all of it anew
     static struct
     {
         U at, to;
         void* mine;
-    } site[] = {{0x3221e4, 0x31f940, static_cast<void*>(h_tile0)},
-                {0x3221f5, 0x31fc90, static_cast<void*>(h_tile1)},
-                {0x3222b0, 0x3207f0, static_cast<void*>(h_tileedge)},
-                {0x3222bb, 0x320580, static_cast<void*>(h_tilen)}};
+    } site[] = {{0x3221e4, 0x31f940, static_cast<void*>(h_tile0)},    {0x3221f5, 0x31fc90, static_cast<void*>(h_tile1)},
+                {0x3222b0, 0x3207f0, static_cast<void*>(h_tileedge)}, {0x3222bb, 0x320580, static_cast<void*>(h_tilen)},
+                {0x31dd8a, 0x31e750, static_cast<void*>(h_measure)},  {0x325a55, 0x31e750, static_cast<void*>(h_measure)},
+                {0x325ae3, 0x31e750, static_cast<void*>(h_measure)},  {0x3cf8b3, 0x325810, static_cast<void*>(h_shade)}};
 
-    // the game visits every map square three times a picture, scattered in memory: prefetch them
+    // the game visits every map square several times a picture, scattered in memory: prefetch them
     struct Walk
     {
         U at, n;
@@ -857,23 +902,6 @@ namespace draw
             mov byte ptr [eax + 68h], 0
             sub ecx, 1
             jns again
-            pop edx
-            ret
-        }
-    }
-
-    static __declspec(naked) void prefetch_get()
-    {
-        __asm
-        {
-            // eax = squares[ecx]
-            push edx
-            mov edx, [edi + 94h]
-            cmp ecx, 12
-            jl near_end
-            mov eax, [edx + ecx * 4 - 48]
-            prefetcht0 [eax + 68h]
-        near_end: mov eax, [edx + ecx * 4]
             pop edx
             ret
         }
@@ -1032,7 +1060,6 @@ namespace draw
                            18,
                            {0x8b, 0x87, 0x94, 0, 0, 0, 0x8b, 0x04, 0x88, 0x83, 0xe9, 0x01, 0xc6, 0x40, 0x68, 0, 0x79, 0xee},
                            static_cast<void*>(prefetch_clear)},
-                          {0x326ad1, 9, {0x8b, 0x87, 0x94, 0, 0, 0, 0x8b, 0x04, 0x88}, static_cast<void*>(prefetch_get)},
                           {0x327051, 5, {0xe8, 0x6a, 0x86, 0xff, 0xff}, static_cast<void*>(prefetch_next)},
                           {0x31f728, 5, {0xa1}, static_cast<void*>(sh_note)},
                           {0x31f89a, 5, {0xe8, 0xe1, 0x28, 0, 0}, static_cast<void*>(sh_square)},
@@ -1053,7 +1080,7 @@ namespace draw
         sh_cont = exe + 0x31f72d;
         sh_done = exe + 0x31f91d;
         sh_draw = exe + 0x322180;
-        *reinterpret_cast<void**>(walk[3].old + 1) = sh_game;
+        *reinterpret_cast<void**>(walk[2].old + 1) = sh_game;
         if (on)
             for (auto& w : walk)
                 if (memcmp(exe + w.at, w.old, w.n))
@@ -1071,7 +1098,6 @@ namespace draw
 
     static bool hooked;
 
-    // redirect the four calls in the tile drawer
     static bool hooks(bool on)
     {
         if (on == hooked)
@@ -1090,6 +1116,7 @@ namespace draw
                 return false;
         }
         walks(on);
+        ground_version++; // changes may have been missed
         hooked = on;
         return true;
     }
@@ -1123,6 +1150,8 @@ namespace draw
             r_tile1 = reinterpret_cast<TileCode>(exe + 0x31fc90);
             r_tileedge = reinterpret_cast<TileCode>(exe + 0x3207f0);
             r_tilen = reinterpret_cast<TileCode1>(exe + 0x320580);
+            r_measure = exe + 0x31e750;
+            r_shade = exe + 0x325810;
             if (entries && rb && spare[4] && hooks(true))
                 live |= TILES;
         }

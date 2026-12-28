@@ -161,6 +161,7 @@ SKIP_IF = {
     'glUniform1iARB': 'mine()&&draw::u_same({0},{1})',
     'glUniform1i': 'mine()&&draw::u_same({0},{1})',
     'glDrawArrays': 'draw::recording&&mine()&&draw::arrays({0},{1},{2})',
+    'glDrawRangeElements': 'mine()&&decals::group()',
     'glActiveTexture': DRAW + 's_unit({0})',
     'glActiveTextureARB': DRAW + 's_unit({0})',
     'glEnable': DRAW + 's_en({0},1)',
