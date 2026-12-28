@@ -15,8 +15,8 @@ namespace look
 #include "look.glsl"
     // options, see opts[]
     static int models, ground, sky = 100, shine = 50, leaves = 60, relief = 100, contrast = 50, tint = 60, soft = 2, ao, aa, sharpen, tone,
-                               colour = 100, bright = 100, fog = 1, haze, map, sharp, super, view, grid, doors = 1, steady = 1, reach = 1;
-    static unsigned survey, kinds_made; // heights and kinds of ground of this map, see r_survey and r_kinds
+                               colour = 100, bright = 100, fog = 1, haze, map, sharp, super, view, grid, doors = 1, trees = 1, woods = 1, steady = 1, reach = 1;
+    static unsigned survey, kinds_made, share; // heights and kinds of ground of this map, see r_survey and r_kinds
 
     // words: one per value, or null for a number in per cent. group: heading above it on the graphics page
     struct Opt
@@ -41,6 +41,7 @@ namespace look
         {"reach", "Shadow Distance", &reach, 0, 2, 1, 1, "Original|1 km|2 km"},
         {"ao", "Contact Shadows", &ao, 0, 2, 1, 0, "Off|Normal|Strong"},
         {"sharp", "Distant Texture Detail", &sharp, 0, 1, 1, 0, "Original|High", "IMAGE"},
+        {"woods", "Distant Trees", &woods, 0, 1, 1, 1, "Original|Whole Map"},
         {"steady", "Detail Distance", &steady, 0, 3, 1, 1, "Follows Frame Rate|Steady|Farther|Farthest"},
         {"super", "Supersampling", &super, 0, 2, 1, 0, "Off|1.5x|2x"},
         {"aa", "Edge Smoothing", &aa, 0, 1, 1, 0, "Off|On"},
@@ -53,7 +54,9 @@ namespace look
         {"view", "Map View", &view, 0, 2, 1, 0, "Off|Contour Lines|Topographic", "MAP"},
         {"grid", "Map Grid", &grid, 0, 1, 1, 0, "Off|On"},
         {"doors", "Doors and Windows", &doors, 0, 1, 1, 1, "Off|On"},
+        {"trees", "Trees", &trees, 0, 1, 1, 1, "Off|On"},
     };
+    static constexpr int SHARE_UNIT = 18;
     static char ini[MAX_PATH];
 
     static void load(const char* file)
@@ -119,7 +122,9 @@ namespace look
                                 G(void, glUniform4f, int, float, float, float, float) G(GLenum, glCheckFramebufferStatus, GLenum)          \
                                     G(void, glGenFramebuffers, int, GLuint*) G(void, glDeleteFramebuffers, int, const GLuint*)             \
                                         G(void, glBindFramebuffer, GLenum, GLuint)                                                         \
-                                            G(void, glFramebufferTexture2D, GLenum, GLenum, GLenum, GLuint, int)
+                                            G(void, glFramebufferTexture2D, GLenum, GLenum, GLenum, GLuint, int)               \
+                                                G(void, glFramebufferTextureLayer, GLenum, GLenum, GLuint, int, int)               \
+                                                    G(void, glTexStorage3D, GLenum, int, GLenum, int, int, int)
 #define G(r, n, ...) r(__stdcall* n)(__VA_ARGS__);
 
     static struct
@@ -556,6 +561,7 @@ namespace look
         gl.glUniform4f(54, view + grid * .25f, linewidth(), survey ? 1.f : 0.f, kinds_made ? 1.f : 0.f);
         gl.glUniform1i(55, 13);
         gl.glUniform1i(56, 12);
+        gl.glUniform1i(68, SHARE_UNIT);
         if (!shadow)
         {
             gl.glUniform1i(51, 2);
@@ -735,7 +741,7 @@ namespace look
         lastt = 0;
         lasts = 0;
         memset(many, 0, sizeof many);
-        survey = kinds_made = 0;
+        survey = kinds_made = share = 0;
         lost = true;
         gp[0].p = gp[1].p = 0;
         gbad = false;
@@ -793,7 +799,7 @@ namespace look
         gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, 0x812F);
     }
 
-    // Texture units 12 and 13 stay with the map: nobody else puts anything there
+    // Texture units 12, 13 and 18 stay with the map: nobody else puts anything there
     static void r_survey(unsigned p)
     {
         Survey* s = reinterpret_cast<Survey*>(p);
@@ -890,6 +896,25 @@ namespace look
         }
         gl.glTexParameteri(GL_TEXTURE_2D, 0x813C, 0);
         gl.glTexParameteri(GL_TEXTURE_2D, 0x813D, sizes - 1);
+
+        gl.glActiveTexture(0x84C0 + SHARE_UNIT);
+        gl.glDeleteTextures(1, &share);
+        gl.glGenTextures(1, &share);
+        gl.glBindTexture(0x8C1A, share);
+        gl.glTexStorage3D(0x8C1A, 1, GL_RGBA16, max(w / 2, 1), max(h / 2, 1), 3);
+        for (GLenum e : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER})
+            gl.glTexParameteri(0x8C1A, e, GL_LINEAR);
+        for (GLenum e : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T})
+            gl.glTexParameteri(0x8C1A, e, 0x812F);
+        gl.glViewport(0, 0, max(w / 2, 1), max(h / 2, 1));
+        for (int i = 0; i < 3; i++)
+        {
+            gl.glFramebufferTextureLayer(0x8D40, 0x8CE0, share, 0, i);
+            gl.glUniform1i(stage, 3 + i);
+            cover();
+        }
+
+        gl.glActiveTexture(0x84C0 + 10);
         gl.glBindTexture(GL_TEXTURE_2D, 0);
         gl.glActiveTexture(0x84C0 + 12);
         gl.glBindTexture(GL_TEXTURE_2D, kinds_made);
@@ -1404,6 +1429,43 @@ namespace look
             VirtualProtect(call, 5, o, &o);
             FlushInstructionCache(GetCurrentProcess(), call, 5);
         }
+        return true;
+    }
+
+    // The game draws no trees while its own setting (Alt-T) is 0. With trees off the map view shows it a 0 instead.
+    static void* const* game;
+    static BYTE no_trees[0x8d8]; // the setting is at 0x8d4
+
+    static __declspec(naked) void h_trees()
+    {
+        __asm
+        {
+            mov eax, game
+            mov eax, [eax]
+            cmp view, 2
+            jne done
+            cmp trees, 0
+            jne done
+            lea eax, no_trees
+        done:
+            ret
+        }
+    }
+
+    static bool installtrees(HMODULE h)
+    {
+        if (!fix::known(h))
+            return false;
+        BYTE* load = reinterpret_cast<BYTE*>(h) + 0xf28fa; // mov eax, [the game], followed by the comparison
+        static const BYTE after[] = {0x83, 0xb8, 0xd4, 0x08, 0x00, 0x00, 0x00};
+        DWORD o;
+        if (*load != 0xa1 || memcmp(load + 5, after, sizeof after) || !VirtualProtect(load, 5, PAGE_EXECUTE_READWRITE, &o))
+            return false;
+        game = *reinterpret_cast<void***>(load + 1);
+        *load = 0xe8;
+        *reinterpret_cast<int*>(load + 1) = reinterpret_cast<BYTE*>(&h_trees) - (load + 5);
+        VirtualProtect(load, 5, o, &o);
+        FlushInstructionCache(GetCurrentProcess(), load, 5);
         return true;
     }
 

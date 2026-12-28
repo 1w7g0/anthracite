@@ -97,7 +97,7 @@ namespace graphics
         bool m = look::models != 0, g = look::ground != 0;
         if (!strcmp(n, "shine") || !strcmp(n, "leaves"))
             return m;
-        if (!strcmp(n, "doors"))
+        if (!strcmp(n, "doors") || !strcmp(n, "trees"))
             return look::view == 2;
         for (const char* k : {"shadows", "sky", "contrast", "tint", "relief", "fog"})
             if (!strcmp(n, k))

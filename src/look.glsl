@@ -147,7 +147,8 @@ const int OPEN = 0, SCRUB = 1, WOOD = 2, MARSH = 3, ROCK = 4, YARD = 5, HEDGE = 
           ROAD = 10, RAIL = 11, BUILDING = 12;
 )GLSL";
 
-// Makes the texture of kinds. Stage 0: where yards are, 1: the final kinds, 2: one mip level
+// Makes the texture of kinds. Stage 0: where yards are, 1: the final kinds, 2: one mip level.
+// Stage 3 to 5: how much of each kind is around a point, four kinds at a time, every 2 m. Borders are drawn from these
 static const char LK_BAKE[] = R"GLSL(
 uniform sampler2D raw, yards;
 uniform int stage, level;
@@ -191,6 +192,24 @@ void main() {
         result = vec4(float(k) / 255.0);
         return;
     }
+    if (stage > 2) {
+        // roads need to stay where they are, areas may be rounder
+        float all_ = 0.0, wide = stage == 3 ? 1.3 : 2.4;
+        int first = stage == 3 ? TRACK : stage == 4 ? SCRUB : YARD;
+        result = vec4(0.0);
+        for (int y = -6; y < 6; y++)
+            for (int x = -6; x < 6; x++) {
+                vec2 off = vec2(x, y) + 0.5;
+                float w = exp(-0.5 * dot(off, off) / (wide * wide));
+                int n = at(raw, p * 2 + 1 + ivec2(x, y), 0);
+                n = stage < 5 || n < TRACK ? n - first : n == BUILDING ? 3 : -1;
+                all_ += w;
+                if (n >= 0 && n < 4)
+                    result[n] += w;
+            }
+        result /= all_;
+        return;
+    }
     int most = 0, votes = 0, q[4];
     for (int n = 0; n < 4; n++)
         q[n] = at(raw, p * 2 + ivec2(n & 1, n >> 1), level);
@@ -207,6 +226,47 @@ void main() {
         }
     }
     result = vec4(float(most) / 255.0);
+}
+)GLSL";
+
+// Far trees, one shape per kind. The game gives them ambient light only
+static const char LK_WOODS_V[] = R"GLSL(#version 430 compatibility
+layout(location = 0) in vec3 corner;
+layout(location = 1) in vec2 texcoord;
+layout(location = 2) in vec3 place;
+layout(location = 3) in vec2 turn; // cosine, sine
+layout(location = 4) in uint rank;
+layout(location = 2) uniform vec3 eye;
+layout(location = 3) uniform vec3 ambient;
+layout(location = 4) uniform float limit;
+layout(location = 5) uniform float reach[27]; // up to here the game draws the tree, squared
+out vec2 uv;
+out vec3 light;
+out float depth;
+void main() {
+    vec3 away = place - eye;
+    // a little less, so that no tree is left out by both
+    bool skip = rank > 26u || dot(away, away) < 0.9999 * min(reach[min(rank, 26u)], limit);
+    vec3 at = place + vec3(corner.x * turn.x + corner.y * turn.y, corner.y * turn.x - corner.x * turn.y, corner.z);
+    vec4 seen = gl_ModelViewMatrix * vec4(at, 1.0);
+    gl_Position = skip ? vec4(2.0, 2.0, 2.0, 1.0) : gl_ProjectionMatrix * seen;
+    depth = abs(seen.z);
+    uv = texcoord;
+    light = min(gl_LightModel.ambient.rgb * ambient, 1.0);
+}
+)GLSL";
+
+static const char LK_WOODS_F[] = R"GLSL(#version 430 compatibility
+layout(location = 0) uniform sampler2D leaves;
+layout(location = 1) uniform int fog; // 0 none, 1 linear, 2 exp, 3 exp2
+in vec2 uv;
+in vec3 light;
+in float depth;
+void main() {
+    vec4 c = texture(leaves, uv);
+    float k = gl_Fog.density * depth;
+    float clear = fog == 0 ? 1.0 : fog == 1 ? (gl_Fog.end - depth) * gl_Fog.scale : fog == 2 ? exp(-k) : exp(-k * k);
+    gl_FragColor = vec4(mix(gl_Fog.color.rgb, c.rgb * light, clamp(clear, 0.0, 1.0)), c.a);
 }
 )GLSL";
 
@@ -273,6 +333,8 @@ layout(location = 54)
     uniform vec4 lkView; // x: 1 contour lines, 2 map, +0.25 grid; y: supersampling; z: heights loaded; w: kinds loaded
 layout(location = 55) uniform sampler2D lkSurvey; // heights, in squares of 8 m
 layout(location = 56) uniform sampler2D lkClass; // the kind of ground of every square metre, from LK_KIND
+layout(location = 68) uniform sampler2DArray lkShare; // LK_BAKE: track gravel road rail, scrub wood marsh rock,
+                                                      // yard hedge water building
 
 const vec3 lkCasing = vec3(0.24, 0.23, 0.22);
 
@@ -386,6 +448,57 @@ float lkDash(float t, float period, float part, float pixel) {
     return 1.0 - smoothstep(edge - pixel * 0.5, edge + pixel * 0.5, x);
 }
 
+)GLSL"
+    R"GLSL(
+// A smooth curve through the dots (cubic B-spline) out of four lookups
+vec4 lkSmooth(vec2 p, float layer) {
+    vec2 size = vec2(textureSize(lkShare, 0).xy), q = p * 0.5 - 0.5, i = floor(q), f = q - i, g = 1.0 - f;
+    vec2 a = g * g * g / 6.0, d = f * f * f / 6.0, b = 2.0 / 3.0 - 0.5 * f * f * (2.0 - f), c = 1.0 - a - b - d;
+    vec2 l = a + b, h = c + d, u = (i - 0.5 + b / l) / size, v = (i + 1.5 + d / h) / size;
+    return l.y * (l.x * textureLod(lkShare, vec3(u, layer), 0.0) + h.x * textureLod(lkShare, vec3(v.x, u.y, layer), 0.0)) +
+           h.y * (l.x * textureLod(lkShare, vec3(u.x, v.y, layer), 0.0) + h.x * textureLod(lkShare, vec3(v, layer), 0.0));
+}
+
+float lkSlope(float x, float y) {
+    return max(length(vec2(x, y)), 1e-5);
+}
+
+// Ground close enough to see single metres: borders and roads as clean lines. Returns how much stops contour lines
+float lkNear(inout vec3 c, vec2 p, float wide) {
+    vec4 line = lkSmooth(p, 0.0), part[2] = vec4[2](lkSmooth(p, 1.0), lkSmooth(p, 2.0));
+    vec4 dx[2] = vec4[2](dFdx(part[0]), dFdx(part[1])), dy[2] = vec4[2](dFdy(part[0]), dFdy(part[1]));
+    float open = 1.0 - dot(line + part[0] + part[1], vec4(1.0)), openx = dFdx(open), openy = dFdy(open);
+    // the two kinds with most around here; where they are equal is the border
+    vec3 one = vec3(open, openx, openy), two = vec3(-1.0, 0.0, 0.0);
+    int first = OPEN, second = OPEN;
+    for (int n = 0; n < 8; n++) {
+        vec3 k = vec3(part[n >> 2][n & 3], dx[n >> 2][n & 3], dy[n >> 2][n & 3]);
+        int kind = n == 7 ? BUILDING : n + SCRUB;
+        if (k.x > one.x) {
+            two = one;
+            second = first;
+            one = k;
+            first = kind;
+        } else if (k.x > two.x) {
+            two = k;
+            second = kind;
+        }
+    }
+    float mine = clamp(0.5 + (one.x - two.x) / lkSlope(one.y - two.y, one.z - two.z), 0.0, 1.0);
+    c = mix(lkLin(lkColour(second)), lkLin(lkColour(first)), mine);
+    float solid = mix(second >= WATER ? 1.0 : 0.0, first >= WATER ? 1.0 : 0.0, mine);
+
+    float way = line.x + line.y + line.z, off = (way - 0.4) / lkSlope(dFdx(way), dFdy(way)); // pixels inside the border
+    float paved = line.z - line.x - line.y;
+    paved = clamp(0.5 + paved / lkSlope(dFdx(paved), dFdy(paved)), 0.0, 1.0);
+    float inside = clamp(off + 0.5, 0.0, 1.0), edge = clamp(off + wide + 0.5, 0.0, 1.0) - inside;
+    c = mix(c, mix(vec3(1.0), lkLin(vec3(0.80, 0.80, 0.78)), paved), inside);
+    c = mix(c, mix(lkLin(vec3(0.47, 0.38, 0.29)), lkLin(lkCasing), paved), max(edge, 0.0));
+    float rail = clamp(0.5 + (line.w - 0.4) / lkSlope(dFdx(line.w), dFdy(line.w)), 0.0, 1.0);
+    c = mix(c, lkLin(vec3(0.16)), rail);
+    return max(solid, max(clamp(off + wide + 0.5, 0.0, 1.0), rail));
+}
+
 // Colours after the USGS topographic maps
 vec3 lkMap() {
     vec2 dx = dFdx(gH.xy), dy = dFdy(gH.xy);
@@ -395,16 +508,22 @@ vec3 lkMap() {
           width = pixel * lkView.y; // of a pixel of the finished picture
     Ground g;
     int level = clamp(int(log2(pixel)), 0, 8);
-    if (lkView.w > 0.5) {
+    float close = lkView.w > 0.5 ? 1.0 - smoothstep(1.1, 1.5, pixel) : 0.0;
+    vec3 clean = c;
+    float stop = close > 0.0 ? lkNear(clean, gH.xy, clamp(0.12 / pixel, 1.4 * lkView.y, 3.0 * lkView.y)) : 0.0;
+    if (lkView.w > 0.5 && close < 1.0) {
         g = lkGround(gH.xy, level, pixel);
         c = g.colour;
         solid = g.solid;
     }
     float far = smoothstep(1.8, 3.2, width), fine = 0.8 * lkLine(h, 2.0, lkView.y) * (1.0 - far),
           five = lkLine(h, 10.0, mix(1.8, 1.0, far) * lkView.y) * mix(1.0, 0.8, far);
+    c = mix(c, clean, close);
+    solid = mix(solid, stop, close);
     c = mix(c, lkLin(vec3(0.733, 0.561, 0.388)), fine * (1.0 - solid));
     c = mix(c, lkLin(vec3(0.620, 0.392, 0.200)), max(five, far * lkLine(h, 50.0, 1.8 * lkView.y)) * (1.0 - solid));
-    if (lkView.w > 0.5) {
+    if (lkView.w > 0.5 && close < 1.0) {
+        vec3 before = c;
         float edge = max(1.1 * width, 0.3), inside = g.road + g.gravel + g.track;
         Ground most = Ground(vec3(0.0), 0.0, 0.0, 0.0, 0.0, 0.0);
         bool near = false; // a smaller size keeps every line
@@ -433,6 +552,7 @@ vec3 lkMap() {
         c = mix(c, lkLin(vec3(0.36, 0.34, 0.32)), g.gravel * (1.0 - open));
         c = mix(c, lkLin(vec3(0.42, 0.35, 0.28)), dash * g.track * (1.0 - narrow));
         c = mix(c, lkLin(mix(vec3(1.0), vec3(0.12), mix(dash, 1.0, far))), g.rail);
+        c = mix(c, before, close);
     }
     float day = clamp(1.7 * lkDay(), 0.5, 1.0);
     return c * lkLin(mix(vec3(1.0), zone, 0.3) * clamp(0.66 + 0.42 * hill, 0.74, 1.0) * day);

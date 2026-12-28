@@ -283,6 +283,8 @@ static void g_unit(GLenum u)
 }
 
 static void lk_run(void (*f)(unsigned), unsigned a);
+static void lk_wait(void (*f)(unsigned), unsigned a); // returns when it is done
+#include "woods.h"
 static const char* lk_source(unsigned sh, int n, const char* const* s, const int* len); // src/look.h, on the thread that draws
 #include "wrappers.inc"
 #define R(f) reinterpret_cast<decltype(&::f)>(g_real[F_##f])
@@ -596,6 +598,13 @@ static double now()
 static void lk_run(void (*f)(unsigned), unsigned a)
 {
     rt::run(f, a);
+}
+
+static void lk_wait(void (*f)(unsigned), unsigned a)
+{
+    rt::run(f, a);
+    if (rt::here())
+        rt::sync(rt::C_CALL);
 }
 
 static const char* lk_source(unsigned sh, int n, const char* const* s, const int* len)
@@ -1980,6 +1989,9 @@ static BOOL do_swap(HDC dc, BOOL(__stdcall* real)(HDC))
             bool ok = look::installgrass(GetModuleHandleA(nullptr)) && look::installlabels(GetModuleHandleA(nullptr));
             if (g_frames)
                 fprintf(g_frames, "# map view without grass %s\n", ok ? "ok" : "NOT INSTALLED");
+            ok = look::installtrees(GetModuleHandleA(nullptr));
+            if (g_frames)
+                fprintf(g_frames, "# map view without trees %s\n", ok ? "ok" : "NOT INSTALLED");
         }
         if (GetPrivateProfileIntA("fixes", "models", 1, g_ini))
         {
@@ -1994,6 +2006,9 @@ static BOOL do_swap(HDC dc, BOOL(__stdcall* real)(HDC))
                 fprintf(g_frames, "# unpacking of saves %s\n", ok ? "ok" : "NOT INSTALLED");
         } // not earlier: Coke first compares the game's code with the version it knows
         install_draw(-1);
+        bool far_trees = draw::exe && woods::install();
+        if (g_frames)
+            fprintf(g_frames, "# distant trees %s\n", far_trees ? "ok" : "NOT INSTALLED");
         install_list();
         install_app6();
         ulist::over_all = graphics::battle;
@@ -2053,7 +2068,10 @@ static BOOL do_swap(HDC dc, BOOL(__stdcall* real)(HDC))
         look::save();
     }
     if (!draw::shown)
+    {
         g_survey = nullptr;
+        woods::forget();
+    }
     else
     {
         if (look::lost)
@@ -2153,6 +2171,7 @@ extern "C" BOOL __stdcall x_wglMakeCurrent(HDC dc, HGLRC c)
                 draw::newcontext();
                 bat::newcontext();
                 decals::newcontext();
+                woods::newcontext();
                 look::newcontext();
                 app6::newcontext();
             }
