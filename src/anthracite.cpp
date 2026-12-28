@@ -235,6 +235,7 @@ static FILE* g_drawcsv;
 #include "draw.h"
 #include "batch.h"
 #include "decals.h"
+#include "detail.h"
 
 static void draw::b_all()
 {
@@ -1965,11 +1966,10 @@ static BOOL do_swap(HDC dc, BOOL(__stdcall* real)(HDC))
             if (g_frames)
                 fprintf(g_frames, "# far trees stay %s\n", ok ? "ok" : "NOT INSTALLED");
         }
-        if (int fps = GetPrivateProfileIntA("fixes", "aim", 60, g_ini))
         {
-            bool ok = trees::aim(GetModuleHandleA(nullptr), fps);
+            bool ok = detail::install();
             if (g_frames)
-                fprintf(g_frames, "# detail for %d fps %s\n", fps, ok ? "ok" : "NOT INSTALLED");
+                fprintf(g_frames, "# steady detail %s\n", ok ? "ok" : "NOT INSTALLED");
         }
         {
             bool ok = camera::fixsight();

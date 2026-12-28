@@ -169,25 +169,4 @@ namespace trees
         FlushInstructionCache(GetCurrentProcess(), load, 8);
         return true;
     }
-
-    // The game adds detail until the frame rate falls to what it aims for: 60 at the lowest of its eight quality
-    // levels, but only 30 at the higher ones. Here it aims for at least this many at all of them.
-    static bool aim(HMODULE h, int fps)
-    {
-        struct Level
-        {
-            float unused, fps, detail, range;
-        };
-
-        if (!fix::known(h))
-            return false;
-        Level* levels = reinterpret_cast<Level*>(reinterpret_cast<BYTE*>(h) + 0x6828c0);
-        DWORD o;
-        if (levels[0].fps != 60 || levels[7].fps != 25 || !VirtualProtect(levels, 8 * sizeof(Level), PAGE_READWRITE, &o))
-            return false;
-        for (int i = 0; i < 8; i++)
-            levels[i].fps = max(levels[i].fps, static_cast<float>(fps));
-        VirtualProtect(levels, 8 * sizeof(Level), o, &o);
-        return true;
-    }
 }

@@ -22,6 +22,7 @@ Better lighting, faster drawing, unit list, map view, NATO icons, quick camera, 
 |  | State |
 |---|---|
 | Better lighting, shadows and textures | Working, not tested at night or in bad weather |
+| Steady detail distance and longer shadows | Working |
 | Edge smoothing | Working |
 | 3D supersampling | Experimental, off by default |
 | Topographic map view with contour lines and grid | Working |

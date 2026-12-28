@@ -15,7 +15,7 @@ namespace look
 #include "look.glsl"
     // options, see opts[]
     static int models, ground, sky = 100, shine = 50, leaves = 60, relief = 100, contrast = 50, tint = 60, soft = 2, ao, aa, sharpen, tone,
-                               colour = 100, bright = 100, fog = 1, haze, map, sharp, super, view, grid, doors = 1;
+                               colour = 100, bright = 100, fog = 1, haze, map, sharp, super, view, grid, doors = 1, steady = 1, reach = 1;
     static unsigned survey, kinds_made; // heights and kinds of ground of this map, see r_survey and r_kinds
 
     // words: one per value, or null for a number in per cent. group: heading above it on the graphics page
@@ -38,8 +38,10 @@ namespace look
         {"relief", "Surface Relief", &relief, 0, 100, 10, 100},
         {"map", "Shadow Quality", &map, 0, 2, 1, 0, "Original|Better|Best", "SHADOWS"},
         {"shadows", "Shadow Edges", &soft, 1, 3, 1, 2, "Sharp|Soft|Very Soft"},
+        {"reach", "Shadow Distance", &reach, 0, 2, 1, 1, "Original|1 km|2 km"},
         {"ao", "Contact Shadows", &ao, 0, 2, 1, 0, "Off|Normal|Strong"},
         {"sharp", "Distant Texture Detail", &sharp, 0, 1, 1, 0, "Original|High", "IMAGE"},
+        {"steady", "Detail Distance", &steady, 0, 3, 1, 1, "Follows Frame Rate|Steady|Farther|Farthest"},
         {"super", "Supersampling", &super, 0, 2, 1, 0, "Off|1.5x|2x"},
         {"aa", "Edge Smoothing", &aa, 0, 1, 1, 0, "Off|On"},
         {"sharpen", "Sharpening", &sharpen, 0, 100, 10, 0},
