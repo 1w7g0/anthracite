@@ -1735,11 +1735,9 @@ static void install_list()
 {
     if (!GetPrivateProfileIntA("ui", "unitlist", 0, g_ini))
         return;
-    char p[MAX_PATH], s[16];
-    _snprintf(p, MAX_PATH - 1, "%s\\anthracite_ui.dat", g_dir);
-    p[MAX_PATH - 1] = 0;
+    char s[16];
     GetPrivateProfileStringA("ui", "side", "right", s, 16, g_ini);
-    bool ok = ulist::install(p, !_stricmp(s, "left"), GetPrivateProfileIntA("ui", "size", 100, g_ini) / 100.f);
+    bool ok = ulist::install(g_dir, !_stricmp(s, "left"), GetPrivateProfileIntA("ui", "size", 100, g_ini) / 100.f);
     if (g_frames)
         fprintf(g_frames, "# unit list %s\n", ok ? "on" : "NOT INSTALLED");
 }
@@ -2063,11 +2061,8 @@ static BOOL do_swap(HDC dc, BOOL(__stdcall* real)(HDC))
         };
         if (GetPrivateProfileIntA("ui", "menus", 0, g_ini))
         {
-            char p[MAX_PATH];
-            _snprintf(p, MAX_PATH - 1, "%s\\anthracite_ui.dat", g_dir);
-            p[MAX_PATH - 1] = 0;
             bool ok = menu::install();
-            if (ok && (ulist::file || ulist::load(p)))
+            if (ok && ulist::load(g_dir))
             {
                 menu::grab = graphics::menus;
                 menu::typed = graphics::keys;
@@ -2092,7 +2087,7 @@ static BOOL do_swap(HDC dc, BOOL(__stdcall* real)(HDC))
         }
     }
     static bool k7;
-    if (hotkey(VK_F7, k7) && ulist::file)
+    if (hotkey(VK_F7, k7) && !uiart::pics.empty())
         graphics::toggle();
     static bool k8;
     if (hotkey(VK_F8, k8))

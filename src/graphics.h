@@ -392,7 +392,7 @@ namespace graphics
             entry.w = 0;
             return;
         }
-        if (!file || !ulist::ready(m, gpa))
+        if (uiart::pics.empty() || !ulist::ready(m, gpa))
             return;
         int h = HEAD + below(NROW - 1) + ROW + 24;
         nv = nrun = 0;

@@ -13,7 +13,7 @@ Better lighting, faster drawing, unit list, map view, NATO icons, quick camera, 
 </div>
 
 > [!WARNING]
-> This project is work in progress and has only been tested on one PC, with the GOG version of the game. There is no ready-made download: you build it yourself.
+> This project is work in progress and has only been tested on one PC, with the GOG version of the game.
 
 <div align="center">
 
@@ -65,7 +65,19 @@ Better lighting, faster drawing, unit list, map view, NATO icons, quick camera, 
 
 ## Install
 
-You need Windows, the Visual Studio Build Tools with C++, and Python with `numpy` and `pillow`.
+You need Windows, the GOG version of the game and [Combat Mission Coke](https://github.com/aktionkokain/coke/releases).
+
+1. Install Coke first.
+2. Download `Anthracite-0.1.zip` from the [releases](https://github.com/1w7g0/anthracite/releases).
+3. Close the game. Copy everything in the zip into the game folder, next to `CM Cold War.exe`, and replace `opengl32.dll`.
+
+The zip brings its own copy of Coke, `coke_gl.dll`. Your Coke settings stay. If you update Coke later, copy the zip's files again.
+
+To remove it, delete `opengl32.dll` and everything named `anthracite`, then rename `coke_gl.dll` to `opengl32.dll`.
+
+## Build it yourself
+
+You need the Visual Studio Build Tools with C++, and Python.
 
 1. Run `build.bat`.
 2. Add the optional parts you want (below).
@@ -78,12 +90,9 @@ You need Windows, the Visual Studio Build Tools with C++, and Python with `numpy
 | Optional part | Before you install |
 |---|---|
 | Coke | Build it as described in [coke/README.md](coke/README.md), then leave out `-NoCoke` |
-| Unit list | Run `python tools/uipack.py` |
-| APP-6E icons | Follow the setup line in `tools/app6_draw.js` (needs Node.js), then run `python tools/app6.py` |
+| APP-6E icons | Set `DATA` in `tools/brz.py` to the `Data` folder of your game, follow the setup line in `tools/app6_draw.js` (needs Node.js), then run `python tools/app6.py` (needs `numpy` and `pillow`) |
 
-For the unit list and the icons, first set `D` in `tools/brz.py` to the `Data` folder of your game.
-
-To remove it, run `install.ps1` with the same `-Game` folder and `-Uninstall`.
+To remove it, run `install.ps1` with the same `-Game` folder and `-Uninstall`. `release.ps1` makes the zip.
 
 <div align="center">
 

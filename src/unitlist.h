@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "units.h"
+#include "uiart.h"
 #include "app6.h"
 #include "camera.h"
 
@@ -20,57 +21,24 @@ namespace ulist
                      INSIDE = RGBC(0x57f80f);
     static const int W = 326, LH = 16, TOP = 48, INDENT = 12;
 
-    // pictures and fonts, from anthracite_ui.dat (made by tools/uipack.py from the game's own files)
-    struct Pic
-    {
-        char n[12];
-        WORD x, y, w, h;
-    };
-
-    struct Font
-    {
-        char n[8];
-        WORD cw, ch;
-        BYTE w[224];
-    };
-
-    static BYTE* file;
-    static Pic* pics;
-    static Font* fonts;
-    static U npic, nfont, aw, ah;
+    using uiart::Font;
+    using uiart::fonts;
+    using uiart::Pic;
     static GLuint atlas;
     static HGLRC atlasctx;
     static const Pic *p_white, *p_dot, *p_cross, *p_crossb, *p_font[3];
 
     static const Pic* pic(const char* n)
     {
-        for (U i = 0; i < npic; i++)
-            if (!strncmp(pics[i].n, n, 12))
-                return pics + i;
+        for (const Pic& p : uiart::pics)
+            if (!strncmp(p.n, n, sizeof p.n))
+                return &p;
         return nullptr;
     }
 
-    static bool load(const char* path)
+    static bool load(const char* game)
     {
-        FILE* f = fopen(path, "rb");
-        if (!f)
-            return false;
-        fseek(f, 0, SEEK_END);
-        long n = ftell(f);
-        rewind(f);
-        file = static_cast<BYTE*>(malloc(n));
-        bool ok = file && n > 24 && fread(file, 1, n, f) == static_cast<size_t>(n) && !memcmp(file, "CMUI0001", 8);
-        fclose(f);
-        if (!ok)
-            return false;
-        U* h = reinterpret_cast<U*>(file + 8);
-        aw = h[0];
-        ah = h[1];
-        npic = h[2];
-        nfont = h[3];
-        pics = reinterpret_cast<Pic*>(file + 24);
-        fonts = reinterpret_cast<Font*>(pics + npic);
-        if (nfont < 3 || static_cast<U>(n) != 24 + npic * sizeof(Pic) + nfont * sizeof(Font) + aw * ah * 4)
+        if (!uiart::make(game))
             return false;
         p_white = pic("white");
         p_dot = pic("dot");
@@ -79,7 +47,7 @@ namespace ulist
         p_font[0] = pic("font-title");
         p_font[1] = pic("font-text");
         p_font[2] = pic("font-msg");
-        return p_white && p_dot && p_cross && p_crossb && p_font[0] && p_font[1] && p_font[2];
+        return true;
     }
 
     // rectangles are collected and sent in one go
@@ -141,6 +109,7 @@ namespace ulist
         py += ph < 0 ? -inset : inset;
         pw -= 2 * inset;
         ph += ph < 0 ? 2 * inset : -2 * inset;
+        const float aw = static_cast<float>(uiart::atlas.w), ah = static_cast<float>(uiart::atlas.h);
         quad(atlas, x, y, w, h, (p->x + px) / aw, (p->y + py) / ah, (p->x + px + pw) / aw, (p->y + py + ph) / ah, c);
     }
 
@@ -1833,19 +1802,19 @@ namespace ulist
     G(HGLRC, wglGetCurrentContext)                                                                                                         \
     G(void, glPushAttrib, GLbitfield)                                                                                                      \
     G(void, glPopAttrib)                                                                                                                   \
-    G(void, glPushClientAttrib, GLbitfield) G(void, glPopClientAttrib) G(void, glMatrixMode, GLenum) G(void, glPushMatrix)                 \
-        G(void, glPopMatrix) G(void, glLoadIdentity) G(void, glOrtho, double, double, double, double, double, double)                      \
-            G(void, glViewport, int, int, int, int) G(void, glEnable, GLenum) G(void, glDisable, GLenum)                                   \
-                G(void, glBlendFunc, GLenum, GLenum) G(void, glColorMask, BYTE, BYTE, BYTE, BYTE) G(void, glBindTexture, GLenum, GLuint)   \
-                    G(void, glTexParameteri, GLenum, GLenum, int)                                                                          \
-                        G(void, glTexImage2D, GLenum, int, int, int, int, int, GLenum, GLenum, const void*)                                \
-                            G(void, glPixelStorei, GLenum, int) G(void, glGenTextures, int, GLuint*)                                       \
-                                G(void, glVertexPointer, int, GLenum, int, const void*)                                                    \
-                                    G(void, glTexCoordPointer, int, GLenum, int, const void*)                                              \
-                                        G(void, glColorPointer, int, GLenum, int, const void*) G(void, glEnableClientState, GLenum)        \
-                                            G(void, glDisableClientState, GLenum) G(void, glDrawArrays, GLenum, int, int)                  \
-                                                G(void, glGetIntegerv, GLenum, int*) G(void, glPolygonMode, GLenum, GLenum)                \
-                                                    G(void, glTexEnvi, GLenum, GLenum, int) G(void, glShadeModel, GLenum)
+    G(void, glPushClientAttrib, GLbitfield)                                                                                                \
+    G(void, glPopClientAttrib) G(void, glMatrixMode, GLenum) G(void, glPushMatrix) G(void, glPopMatrix) G(void, glLoadIdentity)            \
+        G(void, glOrtho, double, double, double, double, double, double) G(void, glViewport, int, int, int, int) G(void, glEnable, GLenum) \
+            G(void, glDisable, GLenum) G(void, glBlendFunc, GLenum, GLenum) G(void, glColorMask, BYTE, BYTE, BYTE, BYTE)                   \
+                G(void, glBindTexture, GLenum, GLuint) G(void, glTexParameteri, GLenum, GLenum, int)                                       \
+                    G(void, glTexImage2D, GLenum, int, int, int, int, int, GLenum, GLenum, const void*)                                    \
+                        G(void, glPixelStorei, GLenum, int) G(void, glGenTextures, int, GLuint*)                                           \
+                            G(void, glVertexPointer, int, GLenum, int, const void*)                                                        \
+                                G(void, glTexCoordPointer, int, GLenum, int, const void*)                                                  \
+                                    G(void, glColorPointer, int, GLenum, int, const void*) G(void, glEnableClientState, GLenum)            \
+                                        G(void, glDisableClientState, GLenum) G(void, glDrawArrays, GLenum, int, int)                      \
+                                            G(void, glGetIntegerv, GLenum, int*) G(void, glPolygonMode, GLenum, GLenum)                    \
+                                                G(void, glTexEnvi, GLenum, GLenum, int) G(void, glShadeModel, GLenum)
 #define GLX                                                                                                                                \
     G(void, glUseProgram, GLuint)                                                                                                          \
     G(void, glActiveTexture, GLenum)                                                                                                       \
@@ -1916,7 +1885,8 @@ namespace ulist
             gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f);
             gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, 0x812F);
             gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, 0x812F);
-            gl.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, aw, ah, 0, GL_RGBA, GL_UNSIGNED_BYTE, reinterpret_cast<BYTE*>(fonts + nfont));
+            gl.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, uiart::atlas.w, uiart::atlas.h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                            uiart::atlas.dots.data());
             for (int i = 0; i < nrun; i++)
                 if (!runs[i].t)
                     runs[i].t = atlas;
@@ -2020,14 +1990,14 @@ namespace ulist
             cost[i] = cost[i] * .98 + .02 * (i < 3 ? t[i + 1].QuadPart - t[i].QuadPart : t[3].QuadPart - t[0].QuadPart) * 1e3 / f.QuadPart;
     }
 
-    static bool install(const char* dat, bool atleft, float size)
+    static bool install(const char* game, bool atleft, float size)
     { // between frames
         if (on || !units::ok())
             return on;
         for (auto& c : CODE)
             if (memcmp(units::exe + c.rva, c.b, c.n))
                 return false;
-        if (!load(dat))
+        if (!load(game))
             return false;
         left = atleft;
         userscale = size >= .75f && size <= 3 ? size : 1;

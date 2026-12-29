@@ -30,7 +30,7 @@ function Remove-IfPresent([string]$Path) {
 # in the game folder
 $dll = Join-Path $Game 'opengl32.dll'
 $ini = Join-Path $Game 'anthracite.ini'
-$listData = Join-Path $Game 'anthracite_ui.dat'
+$oldListData = Join-Path $Game 'anthracite_ui.dat'  # of older versions
 $symbolData = Join-Path $Game 'anthracite_app6.dat'
 $cokeDll = Join-Path $Game 'coke_gl.dll'
 $cokeIni = Join-Path $Game 'coke_config.ini'
@@ -40,7 +40,6 @@ $cokeProfile = Join-Path $Game $profilePath
 # here
 $builtDll = Join-Path $PSScriptRoot 'bin\opengl32.dll'
 $builtCoke = Join-Path $PSScriptRoot 'ext\coke\target\i686-pc-windows-msvc\release\opengl32.dll'
-$builtListData = Join-Path $PSScriptRoot 'build\anthracite_ui.dat'      # made by tools\uipack.py
 $builtSymbolData = Join-Path $PSScriptRoot 'build\anthracite_app6.dat'  # made by tools\app6.py
 
 if (-not (Test-Path -LiteralPath $Game)) {
@@ -62,7 +61,7 @@ if ($Uninstall) {
             Remove-Item -LiteralPath $textures
         }
     }
-    foreach ($file in $dll, $ini, $listData, $symbolData, $cokeDll, $cokeIni, $cokeProfile) {
+    foreach ($file in $dll, $ini, $oldListData, $symbolData, $cokeDll, $cokeIni, $cokeProfile) {
         Remove-IfPresent $file
     }
     'Removed.'
@@ -90,11 +89,8 @@ if ($coke) {
     Remove-IfPresent $cokeDll
 }
 
-$list = 0
-if ((Test-Path -LiteralPath $builtListData) -and -not $NoList) {
-    Copy-Item -LiteralPath $builtListData -Destination $listData -Force
-    $list = 1
-}
+$list = [int](-not $NoList)
+Remove-IfPresent $oldListData
 if (Test-Path -LiteralPath $builtSymbolData) {
     Copy-Item -LiteralPath $builtSymbolData -Destination $symbolData -Force
 }
